@@ -1,6 +1,6 @@
 # DT — Delivery governance
 
-**Status:** Review draft, 15 December 2026. Pending owner approval; publication for inspection is not execution authorization.
+**Status:** Approved by the project owner on 15 December 2026 (LLM-122). This contract grants no execution authorization.
 
 **Basis:** Approved delivery-design decisions and subsequent amendments, 15 December 2026. This is a reusable contract; the applicable project profile supplies mandatory stages, authorization policy, tooling, limits and enforcement mechanism. It grants no execution permissions. The current Orchestrator project profile is [Orchestrator MVP Design](../docs/Orchestrator%20MVP%20Design.md); it is maintained separately rather than duplicated here.
 

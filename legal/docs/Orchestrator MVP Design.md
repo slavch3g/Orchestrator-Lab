@@ -54,7 +54,7 @@ Use one persistent session per role per issue during a delivery attempt. Retain 
 | LOG | On-demand evidence analysis and reporting. |
 | RETRO | On-demand retrospective analysis and improvement recommendations. |
 
-REV and QA have distinct responsibilities and independent evidence. Optional staffing never waives applicable verification gates. The detailed reusable role contracts are being finalized under LLM-122; approval of design decisions is not a claim that all draft role files have been published.
+REV and QA have distinct responsibilities and independent evidence. Optional staffing never waives applicable verification gates. The reusable role contracts and DT governance are approved and published under LLM-122. Their approval does not authorize implementation.
 
 ### Q7 — Where are instructions stored?
 
@@ -348,7 +348,7 @@ flowchart LR
 
 | Issue | Remaining design |
 |---|---|
-| [LLM-122](https://linear.app/ai-reference-library/issue/LLM-122) | Finalize and publish reusable role contracts and DT governance; decisions recorded, draft artifacts still subject to approval. |
+| [LLM-122](https://linear.app/ai-reference-library/issue/LLM-122) | Complete: reusable role contracts and DT governance approved and published; technical details remain in their assigned downstream issues. |
 | [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123) | Railway/MCP, online command protocol and durable audit records (no offline queue), control-plane authorization, authenticated identities, persistence and approval binding. |
 | [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124) | Define daemon access precisely, including local-file restrictions, on-site prerequisites/configuration, session API, context acquisition, automated PLAN runtime, event collection, session reuse/closure, session-loss fail-stop and reporting, authorization revocation and stop interfaces, deduplication, context-based role permissions and command authorization. Automated recovery remains M3. Compare custom daemon and OpenClaw without assuming adoption. |
 | [LLM-125](https://linear.app/ai-reference-library/issue/LLM-125) | Formal delivery states/transitions, QA-first branch/test preparation, correction routes and counters, CI failure handling, exact revision evidence (including no repeated REV after QA corrections), founder-approved integration and cleanup, and self-managed agent operational status/label transitions. |
@@ -374,3 +374,5 @@ LLM-118 original discovery and LLM-121 initial planning role definition are clos
 - 15 December 2026: Board review Q4 (LLM-122) approved four REV/QA handoff outcomes (PASS, PASS_WITH_NOTES, CHANGES_REQUESTED, BLOCKED) and exclusive QA ownership of changes to QA-owned tests. DEV must not modify them. Exact encoding and transition mapping are LLM-125 work.
 
 - 15 December 2026: Board review Q5 (LLM-122) approved stopping and reporting unexpected session loss, stopping affected sessions and preventing further triggers upon authorization revocation, and requiring explicit founder authorization for recovery/continuation. No automatic recovery in MVP; daemon reports health/failure via the control plane without writing operational Linear statuses. Detailed mechanics: LLM-124; automated recovery: LLM-119. All five Board findings have approved dispositions; final role/DT artifact approval remains pending.
+
+- 15 December 2026: Founder approved the final LLM-122 role contracts and DT governance after all five Planning Board findings were resolved. Approval is of design artifacts only; no implementation or live execution authorized.
