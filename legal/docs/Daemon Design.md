@@ -16,12 +16,12 @@ Minimal custom deterministic daemon with local Codex app-server. OpenClaw is not
 | Local project files | No direct access; pass working directory and configuration |
 | GitHub | No direct access; agents perform repository operations |
 
-Broad Railway access is not authorization for unapproved deployment, deletion, permission expansion or other reserved actions. Exact credential scopes belong to LLM-123. No technical role-specific local isolation added for MVP. Do not confuse behavioral instructions with a security boundary.
+Broad Railway access is not authorization for unapproved deployment, deletion, permission expansion or other reserved actions. LLM-123 approves dedicated daemon service-token authentication and session-scoped agent credentials, with exact platform provisioning subject to validation. No technical role-specific local isolation added for MVP. Do not confuse behavioral instructions with a security boundary.
 
 ## 2. Start, poll, dispatch, stop
 
 - Start the selected local app-server and initialize the adapter; report readiness. No automatic system-start/recovery in MVP.
-- Poll the hosted control plane over outbound HTTP, send heartbeat and execution status; Railway persists commands and execution records. No persistent Railway WebSocket, local inbound listener or offline command queue. Commands expire when the daemon is unavailable.
+- Poll the hosted control plane exclusively through outbound REST (no direct PostgreSQL or MCP connection); send heartbeat and execution status. Approved configurable defaults: 2-second command polling, 15-second heartbeat, 45-second offline threshold and 45-second pending expiry. Railway persists command and execution records; see [Control Plane Design](Control%20Plane%20Design.md). No persistent Railway WebSocket, local inbound listener or offline command queue. Commands expire while unaccepted, including when the daemon becomes unavailable; no replay. Expiry never interrupts active execution.
 - Accept authorized commands only. Correlate issue, DT, attempt, role and session; check recorded eligibility/identity and permitted routing, not substantive agent work. One globally active DT, one checkout, sequential active role work.
 - Dispatch the required role with reference-based bootstrap and exact planned model/reasoning. Monitor addressed comments and app-server events. No direct file reads, git operations or operational Linear writes. Do not silently substitute models.
 - Interrupt affected execution on founder stop/revocation; prevent further triggers. Report failures through Railway. No automatic retries of uncertain side effects.
@@ -49,7 +49,7 @@ These are proposed adapter mappings, not additional founder decisions or tested 
 
 ## 5. Handoff and telemetry
 
-Structured Linear comments: sender/recipient role, DT/attempt/session IDs, outcome, requested action, evidence references; correlate with issue and actual assignment. Authenticated identity binding must not rely solely on text claiming a role or session. Deduplicate accepted handoffs and do not replay uncertain operations. Agents decide outcomes, apply approved labels before handoff and relinquish lifecycle ownership while idle. LLM-123/125 finalize schema, identity binding and transition semantics.
+Structured Linear comments: sender/recipient role, DT/attempt/session IDs, outcome, requested action, evidence references; correlate with issue and actual assignment. Authenticated identity binding must not rely solely on text claiming a role or session. Deduplicate accepted handoffs and do not replay uncertain operations. Agents decide outcomes, apply approved labels before handoff and relinquish lifecycle ownership while idle. LLM-123 defines the authentication model and candidate handoff registration contract; LLM-125 finalizes outcome and transition semantics. Verify actual session credential binding in M2.
 
 Receive app-server events and forward sanitized activity/duration, model/reasoning, available token usage, command/tool calls/errors, transitions and agent outputs to Railway/PostgreSQL. Exclude secrets before transmission/persistence. LOG/RETRO analyze on demand. No direct file tailing or extra continuous LLM logger. LLM-126 defines correlation, event taxonomy, coverage/retention, redaction and reporting.
 
@@ -68,10 +68,10 @@ No automatic restart, recovery or replay. A lost connection may prevent immediat
 
 ## 7. Remaining validation and dependencies
 
-- LLM-123: HTTP/auth, Railway access scope, command expiry, identity and approval binding.
+- LLM-123: approved HTTP/auth, command states/expiry, service layout, core persistence and candidate approval/identity binding. See [Control Plane Design](Control%20Plane%20Design.md); implementation validation remains.
 - LLM-125: addressed outcome transitions, sequential handoff, self-managed status/label semantics.
 - LLM-126: telemetry redaction, event coverage, retention and reports.
 - Feasibility: verify installed app-server initialization, persistent independent threads, model/reasoning support, agent artifact access, event fields/coverage, interruption/close behavior and safe handling of uncertain RPC effects. No live trial conducted.
 - LLM-127: incorporate positive/negative acceptance tests and incremental build sequencing. Automatic restart/reconciliation remains LLM-119; offline queue LLM-128.
 
-Founder accepted the completed planning artifact. Final interface details remain assigned to LLM-123/125/126; local feasibility and capability checks remain prerequisites for M2 implementation planning and verification (LLM-129). No application code or infrastructure changed.
+Founder accepted the completed planning artifact. LLM-123 defines the control-plane design; remaining transition and telemetry details belong to LLM-125/126; local feasibility and capability checks remain prerequisites for M2 implementation planning and verification (LLM-129). No application code or infrastructure changed.

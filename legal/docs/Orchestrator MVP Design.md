@@ -66,15 +66,15 @@ Local Codex for MVP delivery roles, using a minimal custom daemon with Codex app
 
 ### Q9 — How does the founder control execution?
 
-ChatGPT conversationally prepares control commands via custom FastMCP hosted on Railway. PostgreSQL is present from day zero. The local daemon executes authorized orchestration commands, initializes/resumes/closes sessions and routes prompts. Linear remains the work/communication channel; MCP is the control plane. Secure authentication is required. The founder authorizes execution and reserved actions; normal delivery does not require additional approval of routine actions.
+Railway hosts two services: a single application service (FastMCP for ChatGPT, REST for the daemon, read-only health API and React dashboard) and PostgreSQL. All interfaces share application logic and persistence. No separate worker, Redis or message broker in MVP. ChatGPT prepares founder-authorized commands through FastMCP. The daemon uses REST exclusively, with no direct database connection or MCP client. See [Control Plane Design](Control%20Plane%20Design.md). Founder-facing MCP tools: start_dt, stop_dt, resume_dt, approve, reject, get_status, request_report, get_report. The local daemon executes authorized orchestration commands, initializes/resumes/closes sessions and routes prompts. Linear remains the work/communication channel; MCP is the control plane. Secure authentication is required. The founder authorizes execution and reserved actions; normal delivery does not require additional approval of routine actions.
 
 ### Q10 — What happens when the daemon is offline?
 
-The daemon polls Railway over outbound HTTP for authorized commands and sends heartbeats and execution status; no exposed local inbound ports or persistent Railway WebSocket connections required. Offline command queueing is excluded from MVP and deferred to M3 ([LLM-128](https://linear.app/ai-reference-library/issue/LLM-128)). Control commands require an available daemon; commands expire if the daemon becomes unavailable, with no automatic deferred delivery or replay. Preserve unique command IDs and online status/audit records. Proposed online lifecycle: Accepted → Running → Succeeded/Failed. Exact unavailable-command response, API and deduplication semantics: LLM-123/124. No automatic crash reconciliation in MVP.
+The daemon polls Railway over outbound HTTP for authorized commands and sends heartbeats and execution status; no exposed local inbound ports or persistent Railway WebSocket connections required. Offline command queueing is excluded from MVP and deferred to M3 ([LLM-128](https://linear.app/ai-reference-library/issue/LLM-128)). Control commands require an available daemon; commands expire if the daemon becomes unavailable, with no automatic deferred delivery or replay. Preserve unique command IDs and online status/audit records. Approved online command states: Pending (awaiting online acknowledgment), Running (accepted and executing), Succeeded, Failed, Expired (unaccepted before expiry), Cancelled (withdrawn or stopped). Each command has a unique ID, timestamps, authorization reference and result. Pending requires online daemon; expired commands are never replayed. Command success is not issue completion. Detailed proposed API and deduplication contracts: [Control Plane Design](Control%20Plane%20Design.md). No automatic crash reconciliation in MVP.
 
 ### Q11 — Health and recovery?
 
-Daemon heartbeats to Railway; PostgreSQL records last heartbeat and execution health, exposed through MCP and a React health dashboard from day one. A 15-second heartbeat and three missed heartbeats/45 seconds remain proposed thresholds. Automatic startup, reconnection/reconciliation and safe interrupted-session recovery are deferred to M3 ([LLM-119](https://linear.app/ai-reference-library/issue/LLM-119)). Offline queueing is also deferred to M3 (LLM-128), separately from startup/recovery. MVP must stop and report unexpected session loss. Founder stop/revocation interrupts active execution and prevents further role triggering. If Railway connectivity is lost, let the current agent turn finish but prohibit subsequent role triggering until explicit founder authorization. Preserve available sessions and evidence. Detailed detection, expiry and stop/report interfaces must be reconciled in LLM-123/124; automatic recovery is not MVP.
+Daemon heartbeats to Railway; PostgreSQL records last heartbeat and execution health, exposed through MCP and a React health dashboard from day one. Approved configurable defaults: command polling 2 seconds, heartbeat 15 seconds, offline threshold 45 seconds, pending command expiry 45 seconds. Expiry applies only before acceptance, never to active execution. Automatic startup, reconnection/reconciliation and safe interrupted-session recovery are deferred to M3 ([LLM-119](https://linear.app/ai-reference-library/issue/LLM-119)). Offline queueing is also deferred to M3 (LLM-128), separately from startup/recovery. MVP must stop and report unexpected session loss. Founder stop/revocation interrupts active execution and prevents further role triggering. If Railway connectivity is lost, let the current agent turn finish but prohibit subsequent role triggering until explicit founder authorization. Preserve available sessions and evidence. Detailed detection, expiry and stop/report interfaces must be reconciled in LLM-123/124; automatic recovery is not MVP.
 
 ### Q12 — Dashboard permissions?
 
@@ -90,11 +90,11 @@ The daemon triggers required role sessions as needed on authorized demand accord
 
 ### Q15 — How are permissions scoped?
 
-Per DT, with founder-controlled authority and advisory SUP default. PLAN records required execution prerequisites, permissions and restrictions in the Planned issue; recording requirements does not grant authority. The daemon holds on-site needs and coordinates actual runtime validation; no routine reapproval of already authorized work. For MVP, role-specific agent permissions are enforced behaviorally through each agent's supplied context/instructions, not additional local file/tool restrictions or workspace isolation. This is not a technical security boundary; monitor violations. Control-plane authentication, command authorization and permitted workflow transitions remain requirements. No agent self-escalation. Daemon access: read Linear issues/comments (no operational status/label writes); maximum feasible access within the Orchestrator Railway project, preserving founder-reserved deployment authority; Codex app-server initialize/resume/interrupt/close sessions and receive events; no direct GitHub or local project-file access. Exact credential scopes and control-plane authorization remain LLM-123 work.
+Per DT, with founder-controlled authority and advisory SUP default. PLAN records required execution prerequisites, permissions and restrictions in the Planned issue; recording requirements does not grant authority. The daemon holds on-site needs and coordinates actual runtime validation; no routine reapproval of already authorized work. For MVP, role-specific agent permissions are enforced behaviorally through each agent's supplied context/instructions, not additional local file/tool restrictions or workspace isolation. This is not a technical security boundary; monitor violations. Control-plane authentication, command authorization and permitted workflow transitions remain requirements. No agent self-escalation. Daemon access: read Linear issues/comments (no operational status/label writes); maximum feasible access within the Orchestrator Railway project, preserving founder-reserved deployment authority; Codex app-server initialize/resume/interrupt/close sessions and receive events; no direct GitHub or local project-file access. Founder OAuth, dedicated daemon service token and session-scoped agent credentials are approved in LLM-123. Broad Railway project access remains subject to founder-reserved authority; exact platform credential provisioning requires implementation validation.
 
 ### Q16 — How are identities authenticated?
 
-One shared Linear integration identity for MVP. Individually authenticated internal agent identities bound to role, DT, issue and session. Verify actual sender/assignment and permitted transition rather than trusting a role prefix; record privileged operations and prevent duplicate processing. Separate Linear identities deferred ([LLM-120](https://linear.app/ai-reference-library/issue/LLM-120)). Exact authentication and message binding are open.
+One shared Linear integration identity for MVP. Founder via ChatGPT uses OAuth, daemon uses a dedicated service token, and each agent uses revocable session-scoped credentials bound to role, DT, issue, attempt and session. Agent credentials cannot authorize founder-only actions; exclude credentials from prompts and logs. Individually authenticate agent identities. Verify actual sender/assignment and permitted transition rather than trusting a role prefix; record privileged operations and prevent duplicate processing. Separate Linear identities deferred ([LLM-120](https://linear.app/ai-reference-library/issue/LLM-120)). Approved authentication model and candidate binding contract are in [Control Plane Design](Control%20Plane%20Design.md); exact implementation and transition binding require verification with LLM-125/M2.
 
 ### Q17 — Workspace isolation and concurrency?
 
@@ -145,7 +145,7 @@ Continuously collect operational evidence, especially Codex session activity, re
 
 ### Q23 — Where are logs and reports stored?
 
-PostgreSQL owns raw session logs and structured telemetry. Redact secrets before transmission. Correlate issue/project/DT/agent/role/session IDs. LOG queries by issue number/ID; no local filesystem dependency for reporting. Reports stored as versioned Markdown TEXT and structured metrics JSONB with IDs, author/time and evidence references. Binary/PDF storage unnecessary initially.
+PostgreSQL owns eight core entities: delivery teams, attempts, sessions, commands, approvals, events, reports and daemons. It owns raw session logs and structured telemetry. Linear and GitHub remain authoritative for issue specification/status and source/PRs; persist only required references and execution context rather than duplicate their data. Redact secrets before transmission. Correlate issue/project/DT/agent/role/session IDs. LOG queries by issue number/ID; no local filesystem dependency for reporting. Reports stored as versioned Markdown TEXT and structured metrics JSONB with IDs, author/time and evidence references. Binary/PDF storage unnecessary initially.
 
 ### Q24 — How are reports accessed?
 
@@ -217,20 +217,24 @@ Diagrams are conceptual governance, not executable schemas. PLAN specifies the i
 
 ```mermaid
 flowchart TD
- F[Founder via ChatGPT] --> MCP[Railway FastMCP]
+ F[Founder via ChatGPT] -->|OAuth| MCP[Railway application: FastMCP]
  F --> P[Interactive PLAN]
  P --> L[Linear: issues and comments]
+ MCP --- REST[Same service: REST API]
+ REST --- HAPI[Same service: read-only health API]
  MCP <--> DB[(Railway PostgreSQL)]
- DB --> H[Read-only health dashboard]
- D[Local daemon: session orchestration] <-->|Outbound HTTP polling| MCP
+ REST <--> DB
+ HAPI --> H[React health dashboard]
+ DB --> HAPI
+ D[Local daemon: session orchestration] <-->|Outbound REST polling| REST
  D --> C[Local Codex app-server]
  C --> A[Authorized role sessions]
  A <--> L
  A <--> G[GitHub: source and PR evidence]
  A --> W[One local repository checkout]
  C -->|Streamed session events| D
- D -->|Redacted event ingestion via Railway| DB
- D -->|Heartbeat and command state| DB
+ D -->|Redacted event ingestion| REST
+ D -->|Heartbeat and command state| REST
 ```
 
 Linear owns specifications and operational messages. GitHub owns source/PR evidence. PostgreSQL owns commands, identities, sessions, logs and reports. The daemon has read-only issue/comment access to Linear, no direct repository or local project-file access, and broad Orchestrator Railway project access subject to founder-reserved actions. Telemetry flows through app-server events; exact ingestion contracts remain LLM-126 work.
@@ -330,13 +334,14 @@ Operational handoffs occur through validated Linear comments; the diagram abstra
 
 ### 3.4 Command and reporting lifecycle
 
-Conceptual online command states: Accepted → Running → Succeeded or Failed. Offline queueing and cancellation of queued offline commands are M3 work (LLM-128), not MVP. Exact state machine is LLM-123/124 work. Logical session states: Working, Idle, Closed, Failed. Unexpected failure halts the DT; connection loss permits only the current turn to finish, with no further triggering until founder authorization.
+Approved online command states: Pending → Running → Succeeded/Failed/Cancelled; Pending may instead become Expired/Cancelled. Pending is limited to online acceptance and expires after 45 seconds by default. Offline queueing is M3 (LLM-128); no replay in MVP. Cancellation of active work requires confirmed stop, not merely a request. See the candidate transition contract in [Control Plane Design](Control%20Plane%20Design.md). Logical session states: Working, Idle, Closed, Failed. Unexpected failure halts the DT; connection loss permits only the current turn to finish, with no further triggering until founder authorization.
 
 ```mermaid
 flowchart LR
  S[Codex app-server events] --> T[Daemon capture and redaction]
- T --> DB[(PostgreSQL)]
- D[Daemon heartbeat] --> DB
+ T --> API[Railway REST]
+ D[Daemon heartbeat] --> API
+ API --> DB[(PostgreSQL)]
  DB --> H[Health dashboard]
  F[Founder] --> M[MCP request]
  M --> O[On-demand LOG or RETRO]
@@ -351,13 +356,13 @@ flowchart LR
 | Issue | Remaining design |
 |---|---|
 | [LLM-122](https://linear.app/ai-reference-library/issue/LLM-122) | Complete: reusable role contracts and DT governance approved and published; technical details remain in their assigned downstream issues. |
-| [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123) | Railway/MCP, online command protocol and durable audit records (no offline queue), control-plane authorization, authenticated identities, persistence and approval binding. |
-| [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124) | Complete: founder-approved [Daemon Design](Daemon%20Design.md). Reconcile HTTP/auth/identity with LLM-123, transitions with LLM-125 and telemetry with LLM-126. Local feasibility remains an M2 planning and verification prerequisite for LLM-129. No live validation or implementation authorized; automatic recovery remains M3. |
+| [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123) | Seven founder-approved decisions; see [Control Plane Design](Control%20Plane%20Design.md) for service layout, API contracts, command states, auth, defaults and data model. Final artifact acceptance pending; implementation feasibility and security checks remain M2. |
+| [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124) | Complete: founder-approved [Daemon Design](Daemon%20Design.md). HTTP/auth design aligned with LLM-123; reconcile handoff transition binding with LLM-125 and telemetry with LLM-126. Local feasibility remains an M2 planning and verification prerequisite for LLM-129. No live validation or implementation authorized; automatic recovery remains M3. |
 | [LLM-125](https://linear.app/ai-reference-library/issue/LLM-125) | Formal delivery states/transitions, QA-first branch/test preparation, correction routes and counters, CI failure handling, exact revision evidence (including no repeated REV after QA corrections), founder-approved integration and cleanup, and self-managed agent operational status/label transitions. |
 | [LLM-126](https://linear.app/ai-reference-library/issue/LLM-126) | Telemetry, redaction, evidence attribution, LOG/RETRO report contracts and health UI; respect daemon access boundaries. |
 | [LLM-127](https://linear.app/ai-reference-library/issue/LLM-127) | Confirm acceptance count, requirements-to-evidence traceability and incremental implementation roadmap; founder approval before implementation. |
 
-LLM-118 original discovery and LLM-121 initial planning role definition are closed. Their approved amendments remain applicable. Heartbeat parameters, acceptance repetition count, exact control-plane authorization, identity binding and installed-runtime feasibility remain open as above.
+LLM-118 original discovery and LLM-121 initial planning role definition are closed. Their approved amendments remain applicable. Heartbeat/polling defaults and logical control-plane authentication are approved. Acceptance repetition count, detailed transition/identity binding and installed-runtime feasibility remain open as above.
 
 ## 5. Revision record
 
@@ -384,3 +389,5 @@ LLM-118 original discovery and LLM-121 initial planning role definition are clos
 - 15 December 2026: LLM-124 Q2–Q8 approved daemon access boundaries (broad project-scoped Railway access, no direct local project-file/GitHub access, read-only Linear monitoring), outbound HTTP polling, reference-based bootstrap, four session states and Codex PLAN corrections, structured authenticated handoffs, app-server event telemetry, and fail-stop/revocation/connectivity-loss policy. Decisions recorded separately in Linear. See [Daemon Design](Daemon%20Design.md). Final interface consistency and local feasibility remain open.
 
 - 15 December 2026: Founder accepted the LLM-124 planning artifact as complete and selected LLM-123 next. Downstream interface work and installed app-server feasibility remain outstanding; M2 placeholder LLM-129 is to be specified by PLAN after M1. No implementation authorized.
+
+- 15 December 2026: LLM-123 Q1–Q7 approved two Railway services; FastMCP/REST/health interfaces; eight founder MCP tools; OAuth, daemon token and session credentials; six command states; 2s/15s/45s/45s configurable defaults; and eight core PostgreSQL entities. See [Control Plane Design](Control%20Plane%20Design.md). Exact implementation/security validation remains outstanding.

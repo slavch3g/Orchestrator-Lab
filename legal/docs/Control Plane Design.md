@@ -1,0 +1,135 @@
+# Hosted control plane — MVP design
+
+**Status:** Seven founder-approved design decisions, 15 December 2026. Artifact pending final acceptance. No implementation or deployment authorized.
+
+**Authority:** [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123), [MVP design](Orchestrator%20MVP%20Design.md), [Daemon Design](Daemon%20Design.md), [DT governance](../governance/DT.md).
+
+## 1. Architecture and responsibilities
+
+Two Railway services only: one application service hosting FastMCP, REST API, read-only health API and React dashboard; one PostgreSQL service. No worker service, Redis, broker or offline queue. Share application logic and database. Daemon communicates by outbound REST only, not MCP or direct database connection. The app owns control records, authorization and durable audit; agents own Linear delivery state and technical decisions. Linear owns specifications/status; GitHub owns source/PRs.
+
+```mermaid
+flowchart TD
+ F[Founder via ChatGPT] -->|OAuth| M[Application: FastMCP]
+ D[Local daemon] <-->|HTTPS REST polling and events| R[Same app: REST]
+ A[Active agent] -->|Session credential| R
+ A --> L[Linear and GitHub]
+ M --> S[Shared application logic]
+ R --> S
+ H[React dashboard] --> HA[Read-only health API]
+ HA --> S
+ S <--> DB[(PostgreSQL service)]
+```
+
+All components labeled same app run in the application service, not separate Railway services.
+
+## 2. Founder-facing MCP tools
+
+Approved names and purposes below. Inputs/outputs are a **proposed logical contract**, not frozen API schemas or newly approved decisions.
+
+| Tool | Minimum input | Result |
+|---|---|---|
+| start_dt | issue ID, repo, cwd, target, authorized permissions, instructions, idempotency key | DT/attempt/command IDs or explicit refusal |
+| stop_dt | DT/attempt ID, reason, idempotency key | stop command ID or unavailable response; not proof of stop |
+| resume_dt | DT/attempt ID, explicit continuation authorization, idempotency key | new command ID or refusal |
+| approve | DT/attempt, reserved action, exact action target/revision, idempotency key | approval ID and relevant command reference |
+| reject | DT/attempt, action reference, feedback, idempotency key | rejection record and resulting hold status |
+| get_status | DT/attempt or daemon ID, optional | current recorded health, command/session state, evidence and freshness |
+| request_report | LOG/RETRO, issue/attempt/scope, idempotency key | report request/command reference |
+| get_report | report ID or issue/attempt/type | stored report, evidence, creation time and version |
+
+No merge authorization inferred from a status or a comment. A rejection with actionable feedback requires explicit authorization of a new attempt; no automatic retry. Tool success denotes accepted/completed control operation, not issue completion. LOG publication to Linear remains explicit founder request.
+
+## 3. REST and health interface
+
+Illustrative versioned routes; concrete serialization, errors, transport security and schemas are implementation-design candidates for PLAN/DEV/QA.
+
+| Route | Caller | Contract |
+|---|---|---|
+| POST /v1/daemons/heartbeat | daemon | authenticate daemon, report health and session summary, return server time |
+| GET /v1/commands/pending | daemon | eligible unexpired online commands for authenticated daemon |
+| POST /v1/commands/{id}/accept | daemon | atomic acceptance of a pending, authorized command; establish ownership |
+| POST /v1/commands/{id}/result | daemon | state/result transition, error and evidence; validate ownership |
+| POST /v1/sessions | daemon | register assigned role/thread/attempt identity and lifecycle |
+| PATCH /v1/sessions/{id} | daemon | report session state; no Linear status edits |
+| POST /v1/handoffs | active session | candidate registration of authenticated addressed outcome and Linear comment ID/payload hash |
+| POST /v1/events | daemon | ingest sanitized correlated events; deduplicate event IDs |
+| POST /v1/reports | authorized LOG/RETRO | persist versioned report and evidence |
+| GET /v1/evidence | authorized role | scoped evidence retrieval for assigned reporting task |
+| GET /v1/health | authenticated read-only dashboard | health snapshot, timestamp, stale indicator; no command or mutation capability |
+
+Session-authenticated calls remain scoped to assigned work. A proposed authenticated handoff record binds the Linear comment's immutable ID and content digest to the actual active session; the daemon still monitors Linear and routes the matching comment only after checking the binding. No role prefix or self-declared ID alone suffices. Registering a result does not authorize the server to judge its technical merit or change Linear status. LLM-125 completes exact message/transition mechanics. Endpoints are not tested or deployed.
+
+## 4. Authentication and authority
+
+| Identity | Approved authentication | Authority |
+|---|---|---|
+| Founder through ChatGPT | OAuth | authorize DT, stop/resume, approve/reject specific reserved action, reports/status |
+| Local daemon | dedicated service token | project-scoped orchestration, state and event reporting; broad feasible Railway project access under owner limits |
+| Agent | revocable session-scoped credential | authenticate its assigned role/DT/attempt/session; authorized scoped evidence and result/report operations |
+| Health dashboard | read-only authenticated access (candidate) | health only; no control operations |
+
+Use TLS and validate identity, authorization, scope, validity and revocation server-side. Do not put credentials in prompts, Linear comments, telemetry or reports; provision through secure runtime mechanisms, verify availability. Session credentials cannot approve reserved founder actions. Maintain one shared Linear integration identity; separate internal identity binding is required. Preserve context-only local agent role restrictions: authentication is not local sandboxing. Exact OAuth provider, token storage/rotation/issuance, session delivery and hash binding remain implementation choices requiring validation. Broad Railway access is not permission to deploy/delete or expand privileges without founder authorization.
+
+Approval records identify founder, DT/attempt, exact reserved action, canonical parameters (including candidate SHA and target for merge), decision, timestamp and validity/revocation. A changed action/target invalidates the approval. Record use; prevent duplicate side effects. PLAN thresholds and decomposition approvals remain required. Agents retain responsibility for checking their assigned operation and reporting evidence.
+
+## 5. Command lifecycle
+
+| State | Meaning |
+|---|---|
+| Pending | Submitted for an online daemon, awaiting acceptance |
+| Running | Authenticated daemon has accepted and is executing |
+| Succeeded | Requested operation verified complete |
+| Failed | Execution unsuccessful or outcome uncertain (record uncertainty) |
+| Expired | Not accepted within validity or daemon unavailable before acceptance |
+| Cancelled | Explicit withdrawal before acceptance or confirmed stop after acceptance |
+
+```mermaid
+stateDiagram-v2
+ [*] --> Pending: online and authorized
+ Pending --> Running: accepted atomically
+ Pending --> Expired: validity ends/unavailable
+ Pending --> Cancelled: withdrawal
+ Running --> Succeeded: verified result
+ Running --> Failed: failure/uncertain result
+ Running --> Cancelled: confirmed stopped
+```
+
+No offline queue or automatic replay. Persist command ID, idempotency key, type, scope/authorization, daemon/attempt ownership, timestamps, payload reference, state/result/evidence. Proposed implementation: transactionally accept only an unexpired Pending record for the authenticated eligible daemon; unique idempotency key per caller/action scope, reject reuse with different payload; duplicate delivery/result cannot launch a second session. On uncertain acceptance/side effect, halt and report; no blind reissue. Terminal command states immutable except append-only audit evidence. A failed/expired command is not automatically reactivated. Running expiry forbidden. Server stop request alone is not proof of cancellation. Keep stop/revocation authorization separate from evidence of actual interruption.
+
+## 6. Connectivity and health defaults
+
+| Config | Default |
+|---|---:|
+| Command polling | 2 s |
+| Heartbeat | 15 s |
+| Offline threshold | 45 s |
+| Pending expiry | 45 s |
+
+Configurable; server time used for validity. Reject commands to unavailable daemon; expire unaccepted commands, retain records. A successful heartbeat does not prove issue success. On Railway connectivity loss allow current turn to finish, prohibit further triggers until explicit founder reauthorization. Stop/revocation interrupts when received; if disconnected, remote stop cannot be guaranteed or acknowledged until connectivity is restored. No automatic recovery, queue/replay, or time/credit interruption. Preserve available evidence; exact transient evidence handling belongs to LLM-126. Reconnection for reporting/health is not authorization to resume work.
+
+## 7. Persistence — logical data model
+
+Eight approved core entities; fields below are candidate minimum schema, not DDL. Use stable IDs, UTC timestamps, foreign keys and audit correlation; no duplicate Linear/GitHub source of truth.
+
+| Entity | Key fields/references |
+|---|---|
+| delivery_teams | id, issue ID, project/repo/cwd/target references, config/permission snapshot, state |
+| attempts | id, dt_id, authorization reference, workflow/spec reference, correction counters, start/end/state |
+| sessions | id, attempt_id, role, app-server thread ID, bootstrap references, model/reasoning, logical state, credential reference (not secret), timestamps |
+| commands | id, attempt_id where applicable, daemon_id, type, authorization/approval ref, idempotency key, payload, state, expiry, timestamps, result/evidence |
+| approvals | id, founder identity, dt/attempt, action/target/revision binding, decision/revocation, timestamps |
+| events | id, correlation IDs, kind, source, occurred/received times, sanitized JSONB payload, evidence refs |
+| reports | id, issue/attempt, LOG/RETRO type, version, author, timestamps, Markdown TEXT, metrics JSONB, source refs |
+| daemons | id, authenticated identity reference, health, last heartbeat, current assignment, connection state |
+
+Relationship: DT 1:N attempts; attempt 1:N sessions/commands/approvals/events; daemon 1:N commands/sessions; reports reference their issue/attempt and evidence. Events include handoff registration/audit metadata as appropriate; no additional core entity approved. Enforce one active DT and sequential role execution; preserve independent per-route correction counters and exact reviewed/final revisions. Agent status writes remain in Linear.
+
+## 8. Validation and unresolved technical details
+
+- LLM-125: precise authenticated handoff correlation and allowed transitions, correction counters, owner merge approval and evidence gate.
+- LLM-126: detailed event/report schemas, redaction/retention, health UI.
+- LLM-127: demonstrate positive/negative authorization, expired/duplicate commands, stop/connection loss, explicit resume, evidence and reports.
+- M2 PLAN: specify API schemas, migrations, auth provisioning, tests and installed app-server capability verification. Verify OAuth integration and runtime credential delivery; no direct deployment or access changes performed. Candidate route names, columns and transaction mechanics are proposals for implementation, not separate founder-approved design decisions.
+
+No build or deployment authorized. All seven founder-approved decisions recorded separately in Linear.
