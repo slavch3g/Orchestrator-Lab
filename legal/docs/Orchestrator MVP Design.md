@@ -32,7 +32,7 @@ Linear issue descriptions contain scope, requirements, acceptance criteria, exec
 
 ### Q3 — Must SUP mediate every handoff?
 
-No. PLAN defines the issue-specific flow, allowed recipients and conditional transitions. The daemon monitors the issue, authenticates and validates addressed outcomes against the current assignment and workflow, then triggers/resumes the permitted recipient. Prevent duplicates and unauthorized scope expansion. SUP is optional for exception handling, not a mandatory coordinator. A comment prefix, status or label alone is not authorization. Exact message schema and identity binding remain open in LLM-123/124/125.
+No. PLAN defines the issue-specific flow, allowed recipients and conditional transitions. The daemon monitors the issue, authenticates and validates addressed outcomes against the current assignment and permitted transitions, then triggers/resumes the permitted recipient. It orchestrates and routes outcomes; it does not substantively evaluate another agent's work. Prevent duplicates and unauthorized scope expansion. SUP is optional for exception handling, not a mandatory coordinator. A comment prefix, status or label alone is not authorization. Exact message schema and identity binding remain open in LLM-123/124/125.
 
 ### Q4 — Who assigns agents?
 
@@ -159,7 +159,8 @@ A reusable planning role independent of implementation and execution authorizati
 - Owner reserves scope changes, material unresolved trade-offs, governance, implementation authorization, merges and deployments. PLAN does not initialize DTs, write application code or grant permissions.
 - Simulated Planning Board: Product, Architect, Engineer, Quality, Risk; chaired by PLAN. For complex decisions, evaluate from these perspectives, challenge disagreements and consolidate alternatives/risks. No majority vote overrides a material objection. Founder decides unresolved trade-offs. Independent multi-agent Board is post-MVP; actual independent investigation only if approved.
 - When material ambiguity remains, ask one question at a time with visible resolved/total and percentage. Integrate and record each answer. During automated correction, resolve permitted refinements autonomously; return an explicit blocked outcome for owner-reserved questions.
-- Workflow: gather context, identify uncertainties/existing work, challenge feasibility, resolve material decisions, decompose and sequence, specify and estimate, maintain and verify tracker records. Use sub-issues for interdependent decomposition of an existing parent. Parent completion requires mandatory children and parent acceptance.
+- Workflow: gather context, identify uncertainties/existing work, challenge feasibility, resolve material decisions, decompose and sequence, specify and estimate, maintain and verify tracker records. Use sub-issues for interdependent decomposition of an existing parent. If any XYZ digit is 8, PLAN must continue planning by decomposing the issue into individually estimated sub-issues; founder approval of the decomposition is required before delivery proceeds. Parent completion requires mandatory children and parent acceptance.
+- During a bounded QA→PLAN correction, PLAN assesses the revised specification, workflow, prerequisites and permission requirements, and recalculates time and XYZ estimates. PLAN compares each revised digit with its originally authorized value on the ordered scale 0, 1, 2, 3, 5, 8. An increase of at least two positions in any digit, any digit equal to 8, scope changes or permission increases requires founder approval before further execution. Otherwise proceed within approved scope and correction limits. PLAN posts the appropriate outcome and evidence; the daemon routes it without substantively validating PLAN's work.
 - A Planned issue includes objective, scope/exclusions, context/evidence, prerequisites, dependencies, required permissions, role flow and conditional outcomes, correction/session policy, approval gates, context requirements, testable acceptance criteria, expected REV/QA evidence, per-role model/reasoning/time and total estimate, XYZ score, blockers and branch parameters. Actual runtime validation belongs to the authorized execution mechanism, not a mandatory SUP.
 - Review [PLAN.md](../roles/PLAN.md) for the full reusable contract. Apply applicable labels, document decisions in the owning issue, and verify records.
 
@@ -194,7 +195,7 @@ PLAN assigns a three-digit story-point code `XYZ`: X technical complexity, Y exe
 | 5 | Complex | Substantial | High |
 | 8 | Very complex | Extensive | Extreme |
 
-Preserve leading zeros (e.g. 013). Use native tracker estimate only if it can faithfully represent the code; otherwise put the exact code in the issue description. Do not add these codes as conventional scalar story points. Assign XYZ, select model/reasoning per role, estimate time per role considering score and model, and calculate total estimated time. PLAN does not estimate credits. Historical data-based estimation calibration is deferred. Actual measurable usage is collected. Estimates are informational, not caps; no automatic mid-operation time/credit interruption.
+Preserve leading zeros (e.g. 013). Use native tracker estimate only if it can faithfully represent the code; otherwise put the exact code in the issue description. Do not add these codes as conventional scalar story points. Assign XYZ, select model/reasoning per role, estimate time per role considering score and model, and calculate total estimated time. If any digit equals 8, PLAN must continue by decomposing the issue into sub-issues with their own XYZ codes, time estimates, model/reasoning configuration and explicit dependencies; obtain founder approval of the decomposition before delivery. An unsplit maximum-weight issue is not execution-ready. During QA→PLAN corrections, recalculate time and XYZ; a rise of at least two ordered scale positions in any digit relative to the originally authorized estimate requires founder approval (e.g. 2→5, 3→8). A single step to 8 also requires approval under the decomposition rule. Scope and permission changes remain reserved decisions. No additional approval is required for smaller in-scope adjustments within the correction limit. PLAN does not estimate credits. Historical data-based estimation calibration is deferred. Actual measurable usage is collected. Estimates are informational, not caps; no automatic mid-operation time/credit interruption.
 
 ### Q32 — MVP acceptance?
 
@@ -241,7 +242,8 @@ flowchart TD
  N -->|Acceptance criteria and applicable approvals met| E[Done]
  N -->|Blocking finding| B
  Q -->|Blocking and counter available| PL[PLAN: refine within approved scope]
- PL -->|Addressed outcome| Q
+ PL -->|In-scope refinement within thresholds| Q
+ PL -->|Approval required: estimate increase, decomposition, scope or permissions| B
  Q -->|Blocking and limit exhausted| B[Blocked: founder decision]
  D -->|Required REV| R[REV: technical review]
  D -->|No REV required by workflow| V[QA: final verification]
@@ -281,8 +283,9 @@ sequenceDiagram
  opt Blocking readiness findings; counter available
  Q->>D: QA to PLAN: changes requested
  D->>P: Initialize bounded correction
- P->>D: PLAN to QA: specification refined
- D->>Q: Resume QA with changes
+ P->>D: PLAN outcome: revised specification and estimates
+ Note over P,D: If approval threshold or reserved decision is reached, pause and escalate; otherwise route to QA
+ D->>Q: Resume QA with changes if permitted
  end
  Q->>D: Readiness outcome + tests/findings
  alt Implementation required
@@ -357,3 +360,5 @@ LLM-118 original discovery and LLM-121 initial planning role definition are clos
 - 15 December 2026: Founder deferred offline command queueing to M3 ([LLM-128](https://linear.app/ai-reference-library/issue/LLM-128)); clarified on-demand role invocation and optional DEV, correction label transitions, session closure before founder decision, and context-based MVP role permissions. See approved decision comments in LLM-118, LLM-122 and LLM-125. QA-first was retained at that point; the subsequent Board review decision below clarifies its applicability. Technical access remains LLM-124 work.
 
 - 15 December 2026: Board review Q1 (LLM-122) approved: QA-first readiness and test preparation are mandatory for development issues only. For other issues, PLAN determines whether QA or other independent verification is needed; the daemon follows the approved issue-specific workflow. This supersedes the earlier universal QA requirement.
+
+- 15 December 2026: Board review Q2 (LLM-122) and XYZ decomposition amendment (LLM-121): PLAN owns specification assessment and re-estimation after QA corrections; an increase of two or more scale positions in any digit requires founder approval. Any digit 8 requires decomposition into separately estimated sub-issues and founder approval before execution. The daemon routes outcomes without evaluating agent work. Existing correction limits and reserved scope/permission approvals remain applicable.
