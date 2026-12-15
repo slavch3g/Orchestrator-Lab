@@ -356,7 +356,7 @@ flowchart LR
 | Issue | Remaining design |
 |---|---|
 | [LLM-122](https://linear.app/ai-reference-library/issue/LLM-122) | Complete: reusable role contracts and DT governance approved and published; technical details remain in their assigned downstream issues. |
-| [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123) | Seven founder-approved decisions; see [Control Plane Design](Control%20Plane%20Design.md) for service layout, API contracts, command states, auth, defaults and data model. Final artifact acceptance pending; implementation feasibility and security checks remain M2. |
+| [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123) | Complete: founder-approved [Control Plane Design](Control%20Plane%20Design.md) covers service layout, API contracts, command states, auth, defaults and data model. Implementation feasibility and security checks remain M2 prerequisites. |
 | [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124) | Complete: founder-approved [Daemon Design](Daemon%20Design.md). HTTP/auth design aligned with LLM-123; reconcile handoff transition binding with LLM-125 and telemetry with LLM-126. Local feasibility remains an M2 planning and verification prerequisite for LLM-129. No live validation or implementation authorized; automatic recovery remains M3. |
 | [LLM-125](https://linear.app/ai-reference-library/issue/LLM-125) | Formal delivery states/transitions, QA-first branch/test preparation, correction routes and counters, CI failure handling, exact revision evidence (including no repeated REV after QA corrections), founder-approved integration and cleanup, and self-managed agent operational status/label transitions. |
 | [LLM-126](https://linear.app/ai-reference-library/issue/LLM-126) | Telemetry, redaction, evidence attribution, LOG/RETRO report contracts and health UI; respect daemon access boundaries. |
@@ -391,3 +391,5 @@ LLM-118 original discovery and LLM-121 initial planning role definition are clos
 - 15 December 2026: Founder accepted the LLM-124 planning artifact as complete and selected LLM-123 next. Downstream interface work and installed app-server feasibility remain outstanding; M2 placeholder LLM-129 is to be specified by PLAN after M1. No implementation authorized.
 
 - 15 December 2026: LLM-123 Q1–Q7 approved two Railway services; FastMCP/REST/health interfaces; eight founder MCP tools; OAuth, daemon token and session credentials; six command states; 2s/15s/45s/45s configurable defaults; and eight core PostgreSQL entities. See [Control Plane Design](Control%20Plane%20Design.md). Exact implementation/security validation remains outstanding.
+
+- 15 December 2026: Founder accepted the LLM-123 planning artifact and authorized closure. M2 infrastructure placeholder: LLM-130. Candidate API/schema/auth implementation and security validation remain to be specified by PLAN after M1. Proceed to LLM-125; no build or deployment authorized.

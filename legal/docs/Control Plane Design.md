@@ -1,6 +1,6 @@
 # Hosted control plane — MVP design
 
-**Status:** Seven founder-approved design decisions, 15 December 2026. Artifact pending final acceptance. No implementation or deployment authorized.
+**Status:** Design approved and accepted by the founder, 15 December 2026 (LLM-123 complete). No implementation or deployment authorized.
 
 **Authority:** [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123), [MVP design](Orchestrator%20MVP%20Design.md), [Daemon Design](Daemon%20Design.md), [DT governance](../governance/DT.md).
 
