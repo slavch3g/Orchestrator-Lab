@@ -1,0 +1,345 @@
+# Orchestrator MVP Design
+
+**Status:** Living, founder-approved design baseline as of 15 December 2026; Milestone 1 design remains in progress.
+
+**Scope:** Orchestrator MVP only. This document consolidates the approved requirements and design decisions, not implementation authorization or proof of feasibility. Open decisions and proposed parameters are marked explicitly.
+
+## 0. Governance and maintenance
+
+- Original discovery: [LLM-118 — Q1–Q33](https://linear.app/ai-reference-library/document/orchestrator-mvp-initial-design-requirements-q1-q33-9bc7cb03f21c). The founder supplied its complete Markdown export for reconciliation.
+- Approved planning governance: [LLM-121](https://linear.app/ai-reference-library/issue/LLM-121), [PLAN.md](../roles/PLAN.md), amended on 15 December 2026.
+- Approved delivery-governance decisions and clarifications: [LLM-122](https://linear.app/ai-reference-library/issue/LLM-122), including QA-first delivery, deterministic orchestration, bounded correction cycles, agent session retention, QA test-writing permission, DEV-led integration, execution prerequisites and no repeated REV after QA corrections.
+- Further design: [Orchestrator planning — Milestone 1](https://linear.app/ai-reference-library/project/orchestrator-planning-54f8b8bf7d39); LLM-123 through LLM-127.
+- Record every new founder-approved design decision immediately as a separate comment on its responsible Linear issue. General MVP-wide decisions without a specific issue belong in LLM-118. Preserve the historical requirements and comment records; avoid duplicates.
+- During Milestone 1, update this living document to reflect each newly agreed design decision, including any superseded requirement, relevant cross-references and remaining open questions. Reusable role contracts remain under `legal/roles/`; keep project-specific restrictions in the MVP design, rather than hardcoding them into generic roles.
+- The latest explicit founder-approved decision supersedes contradictory earlier wording. Do not silently interpret an unresolved proposal as approved. Planned specifications and approvals are not interchangeable. No application implementation, deployment or new execution authorization follows from editing this document.
+
+## 1. MVP definition
+
+A founder-controlled system that eliminates manual prompt/handoff copying and terminal commands across planning, delivery and retrospective analysis. PLAN prepares issue-specific workflows. A deterministic local daemon orchestrates the required agent sessions, monitors addressed Linear comments and supplies instructions; no mandatory SUP agent is needed. QA starts every delivery issue. The selected roles execute within one issue-specific Delivery Team (DT), one selected repository and one checkout. Railway hosts FastMCP and PostgreSQL. GitHub PRs carry technical evidence, Linear issues and comments carry specifications and operational communications, and a read-only React dashboard shows health only. Founder retains control of execution authorization, scope, permissions, every merge and deployment. DEV performs authorized integration and cleanup. LOG and RETRO produce on-demand reports from centralized evidence.
+
+## 2. Current requirements register (Q1–Q33)
+
+The original numbering is preserved for traceability. The answers below incorporate the subsequent approved amendments; the original discovery remains historical evidence.
+
+### Q1 — What minimum outcome is useful?
+
+Cover issue definition, execution and retrospective analysis, including code quality. No manual copying of prompts, handoffs or normal-operation terminal commands. The founder remains responsible for reserved approvals rather than routine coordination.
+
+### Q2 — Where and how do participants communicate?
+
+Linear issue descriptions contain scope, requirements, acceptance criteria, execution prerequisites, permission requirements, role flow and execution configuration. Operational messages are comments with explicit sender/recipient and outcome, e.g. `[REV → DEV] CHANGES_REQUESTED`, with relevant PR/evidence and requested action. Detailed review findings belong in GitHub PRs. Record approved design decisions as separate comments under the responsible issue. PLAN may refine specifications within approved scope, including a bounded QA-requested correction; no execution agent may silently change scope. Scope changes require founder approval.
+
+### Q3 — Must SUP mediate every handoff?
+
+No. PLAN defines the issue-specific flow, allowed recipients and conditional transitions. The daemon monitors the issue, authenticates and validates addressed outcomes against the current assignment and workflow, then triggers/resumes the permitted recipient. Prevent duplicates and unauthorized scope expansion. SUP is optional for exception handling, not a mandatory coordinator. A comment prefix, status or label alone is not authorization. Exact message schema and identity binding remain open in LLM-123/124/125.
+
+### Q4 — Who assigns agents?
+
+After the founder authorizes an issue's delivery, the daemon selects and initializes the required roles according to the Planned workflow, without requesting repeated founder staffing approvals. QA is mandatory at the start; other roles are selected by need and applicable verification gates. SUP may be selected for an exception where appropriate. No automatic global scheduling or unauthorized self-assignment. Scope, permission increases, execution authorization and reserved approvals remain with the founder.
+
+### Q5 — How are sessions managed?
+
+Use one persistent session per role per issue during a delivery attempt. Retain the session idle after a handoff; resume it with new findings and changed context for corrections or subsequent verification. QA's readiness and final verification use the same session when available. Sequential active work does not prohibit retaining idle sessions. Listening, Working and Offline are proposed operational states, not final API names. Monitoring should not require LLM calls; durable messages and evidence remain available. Once the issue reaches founder merge approval, close all delivery-agent sessions. On approval, initialize DEV for authorized integration and cleanup. Automatic crash recovery is deferred; do not blindly repeat uncertain operations.
+
+### Q6 — Which roles exist?
+
+| Role | Responsibility and boundary |
+|---|---|
+| PLAN | Independent planning; issue specification, workflow, readiness, bounded readiness corrections. No implementation or execution authorization. |
+| QA | Mandatory initial readiness challenge and test preparation; independent functional/acceptance/regression verification. Can write its assigned tests, not application code. |
+| DEV | Implementation, corrections and permanent implementation-related tests; authorized merge and cleanup after founder approval. |
+| REV | Independent technical correctness, architecture, security, maintainability and test-quality review. Read-only with respect to tracked repository files. |
+| SUP | Optional exception-handling/advisory role; no mandatory coordination, self-granted permissions or autonomous reserved decisions. |
+| LOG | On-demand evidence analysis and reporting. |
+| RETRO | On-demand retrospective analysis and improvement recommendations. |
+
+REV and QA have distinct responsibilities and independent evidence. Optional staffing never waives applicable verification gates. The detailed reusable role contracts are being finalized under LLM-122; approval of design decisions is not a claim that all draft role files have been published.
+
+### Q7 — Where are instructions stored?
+
+Governance lives under `legal/`. Reusable Markdown role contracts live in `legal/roles/`: PLAN.md, DEV.md, REV.md, QA.md, SUP.md, LOG.md and RETRO.md. This project-specific living design lives in `legal/docs/Orchestrator MVP Design.md`. Retrieve approved project requirements, role contracts and later amendments when working on an issue.
+
+### Q8 — Which agent runtime?
+
+Local Codex for MVP delivery roles. PLAN supports owner-initiated conversational work in ChatGPT and authorized daemon-triggered specification refinement when QA identifies a blocker. The exact runtime for automated PLAN is open in LLM-124; no new cloud-execution authorization follows. Keep the protocol independent of runtime. OpenClaw is only an evaluation candidate under LLM-124, not an adopted substrate.
+
+### Q9 — How does the founder control execution?
+
+ChatGPT conversationally prepares control commands via custom FastMCP hosted on Railway. PostgreSQL is present from day zero. The local daemon executes authorized orchestration commands, initializes/resumes/closes sessions and routes prompts. Linear remains the work/communication channel; MCP is the control plane. Secure authentication is required. The founder authorizes execution and reserved actions; normal delivery does not require additional approval of routine actions.
+
+### Q10 — What happens when the daemon is offline?
+
+The daemon initiates outbound connectivity to Railway; no exposed local inbound ports required. Commands remain durably queued until connectivity is restored. Unique command IDs prevent duplicate execution. Proposed lifecycle: Queued → Accepted → Running → Succeeded/Failed, with inspection/cancellation of pending commands. Exact API, durability and deduplication semantics: LLM-123/124. No automatic crash reconciliation in MVP.
+
+### Q11 — Health and recovery?
+
+Daemon heartbeats to Railway; PostgreSQL records last heartbeat and execution health, exposed through MCP and a React health dashboard from day one. A 15-second heartbeat and three missed heartbeats/45 seconds remain proposed thresholds. Automatic startup, reconnection/reconciliation and safe interrupted-session recovery are deferred to M3 ([LLM-119](https://linear.app/ai-reference-library/issue/LLM-119)). Offline queueing remains part of MVP.
+
+### Q12 — Dashboard permissions?
+
+Read-only health indicators only. Commands through ChatGPT/MCP. Communication timelines, report display and additional dashboard controls are outside MVP.
+
+### Q13 — What is a DT?
+
+One issue-specific team, named by issue (e.g. DT-LLM-122), with one globally active DT. PLAN defines the workflow and required roles. Deterministic orchestration replaces the mandatory SUP. QA starts each delivery issue; agents join as needed, and retain their issue sessions for subsequent tasks. LOG and RETRO are on demand outside standard delivery. Close delivery sessions at founder approval; integration uses a DEV session after approval. DT ends after verified completion or is held/stopped according to founder decision. Batches are deferred.
+
+### Q14 — How are agents initialized and delegation introduced?
+
+The daemon triggers role sessions on authorized demand according to the Planned workflow; QA first, then the permitted transition. PLAN defines model/role/configuration, and the daemon handles on-site needs and orchestration. Routine in-scope decisions and corrections do not require founder approval. Optional SUP defaults to advisory; any additional authority must be explicitly granted per DT. The earlier proposed delegation levels 0 advisory, 1 staffing, 2 coordination, 3 routine autonomy are not a finalized permission matrix and do not imply mandatory SUP or new authority. Exact permissions and enforcement: LLM-123/124. Never authorize merges automatically.
+
+### Q15 — How are permissions scoped?
+
+Per DT, with founder-controlled authority and advisory SUP default. PLAN records required execution prerequisites, permissions and restrictions in the Planned issue; recording requirements does not grant authority. The daemon holds on-site needs and coordinates actual runtime validation; no routine reapproval of already authorized work. FastMCP and the execution mechanism must enforce approved permissions, not rely solely on role prompts. No agent self-escalation. Exact authority matrix and transport remain open.
+
+### Q16 — How are identities authenticated?
+
+One shared Linear integration identity for MVP. Individually authenticated internal agent identities bound to role, DT, issue and session. Verify actual sender/assignment and permitted transition rather than trusting a role prefix; record privileged operations and prevent duplicate processing. Separate Linear identities deferred ([LLM-120](https://linear.app/ai-reference-library/issue/LLM-120)). Exact authentication and message binding are open.
+
+### Q17 — Workspace isolation and concurrency?
+
+One active DT globally, one selected repository, one checkout, no worktrees or additional workspace isolation. Active role work is sequential; independent sessions, not independent environments. DEV owns application implementation. QA may write its own assigned tracked tests, but not application code. REV may inspect/run tests and report findings but not modify tracked files. LOG/RETRO are read-only with respect to implementation and planning records. The founder accepts the baseline residual shared-workspace risk; monitor violations. Exact test-file permissions and enforcement are open.
+
+### Q18 — Git and delivery workflow?
+
+Founder chooses target branch per issue; target changes require founder approval. Preserve issue-branch/PR workflow. QA challenges the issue and prepares tests before DEV starts; advisory findings go to DEV. Blocking readiness findings go to PLAN for bounded correction and return to QA. DEV considers QA findings and implements; REV conducts required independent review; QA executes independent verification; required CI must pass before founder approval. Changes requested by REV return to DEV then REV. Changes requested by QA after implementation return to DEV then directly to QA, without automatic repeated REV. Preserve actual reviewed revision and final candidate as distinct evidence. DEV merges only after explicit founder approval and performs cleanup. Branch/test preparation details, exact evidence gates and approval binding belong to LLM-125.
+
+### Q19 — Merge authority?
+
+Explicit founder approval for every PR merge. No pre-authorized merges. After required gates pass, close delivery sessions and await founder decision. Approval triggers DEV with authorized revision/target context to merge and clean up; daemon does not execute repository operations. Rejection with actionable feedback may start a new authorized attempt using previous findings and fresh correction counters. Rejection without further work holds the issue blocked pending decision. Done requires verified integration and cleanup. Deployment also requires founder approval.
+
+### Q20 — Linear lifecycle and labels?
+
+Use founder-approved procedure and latest amendments; never invent labels or silently deviate. Apply at most one active Agent phase, preserve applicable roadmap/provenance and milestone labels. General `In progress` is the fallback when the correct active phase is uncertain.
+
+| Situation | Status | Agent phase |
+|---|---|---|
+| Awaiting planning | Backlog | None |
+| Active planning | In Progress | Investigating |
+| Awaiting required founder design decision | In Progress | For approval |
+| Planning or exhausted-correction blocker | In Progress | Blocked |
+| Specification ready for delivery | Todo | None |
+| Active delivery | In Progress | Appropriate existing phase |
+| Applicable REV/QA and required CI gates passed; awaiting merge approval | In Review | Reviewed |
+| Approved integration/cleanup | In Progress | Clean-up for active cleanup |
+| Verified completed delivery or completed approved planning-only work | Done | None |
+
+Other approved active phases: Coding, Debugging, Testing, Verifying, CI, Idle, Reviewing, Changes requested, For approval and Clean-up as applicable. Preserve existing labels; no batch-specific Succeeded intermediate state. Planning-only completion requires design artifacts and applicable founder approval, not a delivery PR merge.
+
+Apply `Planned` only when PLAN validates specification readiness. Preserve it through delivery and completion; remove on material changes requiring replanning and restore after validation. It does not imply execution authorization or resolved dependencies. M1 (Define MVP, #F9E79F), M2 (Build MVP, #F4D03F), M3 (Post-MVP improvements, #B7950B) are mutually exclusive milestone classification labels, independent of Agent phase and Planned. Use the actual milestone and leave milestone-less issues unclassified.
+
+Where QA corrections follow REV, do not misrepresent Reviewed as evidence that REV inspected the final candidate. The exact revision-level gate semantics under the approved no-repeat-REV policy remain for LLM-125.
+
+### Q21 — Correction limit?
+
+One generally configurable `correction_cycle_limit`, initially **1**, applies to every correction route. Maintain independent counters for each applicable route within the same authorized attempt (QA→PLAN, REV→DEV, QA→DEV); not a shared pool and not separate configuration values. One cycle = one request, recipient correction, and requesting role's reassessment. At the limit, the reviewer may comment but may not request another correction on that route. Reassessment is not an extra correction. Do not reset counters merely by revisiting a step/resuming a session. Remaining blocking findings: record evidence, stop automatic corrections, In Progress + Blocked, escalate to founder. Advisory findings do not prevent progression. Fresh counters only for a newly authorized attempt. Do not interrupt productive work due to an arbitrary time/credit threshold.
+
+### Q22 — Who collects and analyses logs?
+
+Continuously collect operational evidence, especially Codex session activity, regardless of whether LOG is running. Capture execution time, measurable usage, review/correction events, interventions, errors and policy violations where available. LOG is triggered on demand to analyse and report. The daemon is a session orchestrator/prompt dispatcher, not a direct local-file/repository reader. Exact daemon access, event capture mechanism and feasibility remain for LLM-124/126; do not assume direct file-tail collection is permitted or supported.
+
+### Q23 — Where are logs and reports stored?
+
+PostgreSQL owns raw session logs and structured telemetry. Redact secrets before transmission. Correlate issue/project/DT/agent/role/session IDs. LOG queries by issue number/ID; no local filesystem dependency for reporting. Reports stored as versioned Markdown TEXT and structured metrics JSONB with IDs, author/time and evidence references. Binary/PDF storage unnecessary initially.
+
+### Q24 — How are reports accessed?
+
+PostgreSQL stores reports; MCP retrieves them. Dashboard health-only. LOG may publish a report to the relevant Linear issue upon explicit founder request, not by default. Report generation does not depend on Linear publication.
+
+### Q25 — What does RETRO do?
+
+On-demand report-only role analysing delivery performance, code quality, recurring defects, review/QA outcomes, inefficiencies and improvement opportunities. Stores reports in PostgreSQL. Read evidence, not implementation writes, issue creation or specification/governance edits. Recommendations require owner approval to become governance changes. LOG likewise reads evidence and persists reports without autonomous specification or governance changes.
+
+### Q26 — What is PLAN?
+
+A reusable planning role independent of implementation and execution authorization. It supports individual issues and broader requirements decomposed into milestones and issues. It may also be invoked by the authorized workflow for bounded QA readiness corrections.
+
+- Autonomous within approved scope: investigate, challenge, read technical evidence, create/refine issues and sub-issues, manage priorities, dependencies, estimates and acceptance criteria; routine planning does not require repeated owner approval.
+- Owner reserves scope changes, material unresolved trade-offs, governance, implementation authorization, merges and deployments. PLAN does not initialize DTs, write application code or grant permissions.
+- Simulated Planning Board: Product, Architect, Engineer, Quality, Risk; chaired by PLAN. For complex decisions, evaluate from these perspectives, challenge disagreements and consolidate alternatives/risks. No majority vote overrides a material objection. Founder decides unresolved trade-offs. Independent multi-agent Board is post-MVP; actual independent investigation only if approved.
+- When material ambiguity remains, ask one question at a time with visible resolved/total and percentage. Integrate and record each answer. During automated correction, resolve permitted refinements autonomously; return an explicit blocked outcome for owner-reserved questions.
+- Workflow: gather context, identify uncertainties/existing work, challenge feasibility, resolve material decisions, decompose and sequence, specify and estimate, maintain and verify tracker records. Use sub-issues for interdependent decomposition of an existing parent. Parent completion requires mandatory children and parent acceptance.
+- A Planned issue includes objective, scope/exclusions, context/evidence, prerequisites, dependencies, required permissions, role flow and conditional outcomes, correction/session policy, approval gates, context requirements, testable acceptance criteria, expected REV/QA evidence, per-role model/reasoning/time and total estimate, XYZ score, blockers and branch parameters. Actual runtime validation belongs to the authorized execution mechanism, not a mandatory SUP.
+- Review [PLAN.md](../roles/PLAN.md) for the full reusable contract. Apply applicable labels, document decisions in the owning issue, and verify records.
+
+### Q27 — PLAN runtime exception?
+
+Interactive PLAN operates in ChatGPT through Linear. An authorized QA blocking finding may trigger a PLAN role session through the daemon. This amends the earlier ChatGPT-only invocation rule. Automated PLAN runtime and tool availability remain open in LLM-124. All other MVP agent roles use local Codex; cloud delivery is deferred.
+
+### Q28 — How is project configuration supplied?
+
+No separate project registration interface in MVP. Founder supplies issue identifier, GitHub repository, local path, target branch, authorized permissions and additional instructions for authorized execution. PLAN records prerequisites and permission requirements in the issue; the daemon holds on-site needs and coordinates session invocation. Persist essential configuration in PostgreSQL for attribution/enforcement. Configuration transport, runtime checks and daemon access boundaries remain for LLM-123/124; no mandatory SUP context relay.
+
+### Q29 — How is agent context assembled?
+
+At initialization supply role contract and common/project governance, issue description/relevant comments, issue-specific workflow, repository and target branch, founder instructions, permissions/restrictions, planned model and reasoning, and relevant evidence. Each role knows responsibilities, expected outputs and allowed recipients. Agent gathers required artifacts using authorized tools. Persist bootstrap context and session ID in PostgreSQL; ordinary resumption provides only new instructions, findings and relevant changes. Founder additions cannot silently override governance.
+
+The daemon orchestrates sessions and passes prompts; it must not directly access codebase or local-machine files or perform merge/cleanup. It holds on-site needs. Exact permitted access, context acquisition and transport, identity binding and runtime validation are explicitly deferred to LLM-124. Reference-based context delivery is a candidate, not an approved implementation.
+
+### Q30 — Who selects models?
+
+PLAN chooses the most resource-efficient capable available model and reasoning level per applicable role, records these in the issue description, and estimates role execution time. The authorized deterministic execution mechanism consumes configuration and validates availability, reporting unsupported settings rather than silently substituting. No fixed model defaults approved.
+
+### Q31 — Estimates and budgets?
+
+PLAN assigns a three-digit story-point code `XYZ`: X technical complexity, Y execution effort, Z uncertainty. Independently choose each from 0, 1, 2, 3, 5, 8.
+
+| Digit | Complexity | Effort | Uncertainty |
+|---:|---|---|---|
+| 0 | None | None | None |
+| 1 | Trivial | Minimal | Negligible |
+| 2 | Simple | Small | Low |
+| 3 | Moderate | Moderate | Moderate |
+| 5 | Complex | Substantial | High |
+| 8 | Very complex | Extensive | Extreme |
+
+Preserve leading zeros (e.g. 013). Use native tracker estimate only if it can faithfully represent the code; otherwise put the exact code in the issue description. Do not add these codes as conventional scalar story points. Assign XYZ, select model/reasoning per role, estimate time per role considering score and model, and calculate total estimated time. PLAN does not estimate credits. Historical data-based estimation calibration is deferred. Actual measurable usage is collected. Estimates are informational, not caps; no automatic mid-operation time/credit interruption.
+
+### Q32 — MVP acceptance?
+
+Demonstrate real planning and Planned specification, founder-authorized DT initialization via ChatGPT/MCP, deterministic QA-first workflow including bounded QA→PLAN correction where needed, agent handoffs through Linear/GitHub, retained sessions, applicable verification/CI, founder-approved DEV merge and cleanup, LOG and RETRO reports, and accurate health-only dashboard. Zero manual prompt copying or normal-operation terminal commands. Demonstrate blocking/exhausted correction behavior and permission boundaries. Three consecutive real issues including at least one correction cycle remains a proposed target, not a confirmed count. Full acceptance matrix and implementation roadmap: LLM-127.
+
+### Q33 — What is excluded?
+
+Concurrent DTs, worktrees/additional workspace isolation, batches, automatic startup/crash recovery, separate Linear identities, unauthorized cloud execution, automatic merge authorization, and dashboard features beyond health. Automated PLAN invocation is approved but its runtime remains open; independent multi-agent Planning Board and historical estimate calibration are deferred. Revisit deferred scope after MVP acceptance.
+
+## 3. Current workflow diagrams
+
+Diagrams are conceptual governance, not executable schemas. PLAN specifies the issue-specific selected roles and allowed transitions; required gates cannot be skipped.
+
+### 3.1 Components and ownership
+
+```mermaid
+flowchart TD
+ F[Founder via ChatGPT] --> MCP[Railway FastMCP]
+ F --> P[Interactive PLAN]
+ P --> L[Linear: issues and comments]
+ MCP <--> DB[(Railway PostgreSQL)]
+ DB --> H[Read-only health dashboard]
+ D[Local daemon: session orchestration] <-->|Outbound connection| MCP
+ D --> A[Authorized role sessions]
+ A <--> L
+ A <--> G[GitHub: source and PR evidence]
+ A --> W[One local repository checkout]
+ A -.->|Session evidence mechanism TBD| DB
+ D -->|Heartbeat and command state| DB
+```
+
+Linear owns specifications and operational messages. GitHub owns source/PR evidence. PostgreSQL owns commands, identities, sessions, logs and reports. The diagram does not grant the daemon repository or local-file access; exact access and telemetry transport are LLM-124/126 design work.
+
+### 3.2 Issue-specific delivery and correction flow
+
+```mermaid
+flowchart TD
+ P[PLAN: Planned issue and workflow] --> A[Founder authorizes attempt]
+ A --> Q[QA: challenge readiness and prepare tests]
+ Q -->|Advisory or ready| D[DEV: implement with QA findings]
+ Q -->|Blocking and counter available| PL[PLAN: refine within approved scope]
+ PL -->|Addressed outcome| Q
+ Q -->|Blocking and limit exhausted| B[Blocked: founder decision]
+ D -->|Required REV| R[REV: technical review]
+ D -->|No REV required by workflow| V[QA: final verification]
+ R -->|Pass| V
+ R -->|Changes and counter available| RD[Resume DEV: REV corrections]
+ RD --> R
+ R -->|Blocking and limit exhausted| B
+ V -->|Changes and counter available| QD[Resume DEV: QA corrections]
+ QD -->|No repeated REV| V
+ V -->|Blocking and limit exhausted| B
+ V -->|Pass| CI[Required CI evidence]
+ CI -->|All required gates pass| C[Close delivery sessions]
+ CI -->|Unresolved blocking failure| B
+ C --> F[In Review + Reviewed: founder merge approval]
+ F -->|Approve| M[New DEV session: authorized merge and cleanup]
+ M -->|Verified integration and cleanup| E[Done]
+ M -->|Blocked or uncertain effects| B
+ F -->|Reject with feedback and new authorization| A
+ F -->|Hold or reject without further work| B
+```
+
+QA readiness, REV and final QA use independent per-route counters with the same configured limit. A return to a previous step never resets a counter. The daemon validates outcomes and routes sessions; DEV performs code changes and integration. CI failure routing, exact transition outcomes and final evidence rules remain LLM-125 work. Optional SUP handles approved exceptions; LOG and RETRO are on-demand outside the main flow.
+
+**Known residual risk:** After QA-driven DEV corrections, the final candidate may contain changes not covered by the earlier REV. Do not claim independent technical review of a revision that REV did not inspect. Final QA and required CI still apply. The founder receives the actual evidence; exact revision binding and presentation are open in LLM-125.
+
+### 3.3 Session lifecycle and handoffs
+
+```mermaid
+sequenceDiagram
+ participant D as Daemon
+ participant Q as QA
+ participant P as PLAN
+ participant V as DEV
+ participant R as REV
+ participant F as Founder
+ D->>Q: Initialize role + issue context
+ opt Blocking readiness findings; counter available
+ Q->>D: QA to PLAN: changes requested
+ D->>P: Initialize bounded correction
+ P->>D: PLAN to QA: specification refined
+ D->>Q: Resume QA with changes
+ end
+ Q->>D: QA to DEV: ready + tests/findings
+ D->>V: Initialize DEV
+ V->>D: DEV to REV: implementation ready
+ opt REV required
+ D->>R: Initialize REV
+ opt REV correction permitted
+ R->>D: REV to DEV: changes requested
+ D->>V: Resume DEV
+ V->>D: DEV to REV: corrected
+ D->>R: Resume REV
+ end
+ R->>D: REV pass
+ end
+ D->>Q: Resume QA for verification
+ opt QA correction permitted
+ Q->>D: QA to DEV: changes requested
+ D->>V: Resume DEV
+ V->>D: DEV to QA: corrected
+ D->>Q: Resume QA directly
+ end
+ Q->>D: QA pass and evidence
+ Note over D,Q: Required CI and other gates must pass
+ D->>D: Close all delivery sessions
+ D->>F: Request merge approval
+ F->>D: Explicit approval for candidate/target
+ D->>V: New DEV session: merge and cleanup
+ V->>D: Verified completion evidence
+```
+
+Operational handoffs occur through validated Linear comments; the diagram abstracts transport. Retained sessions wait idle. If a blocking finding remains after its permitted correction, stop and escalate rather than following the success path.
+
+### 3.4 Command and reporting lifecycle
+
+Conceptual command states: Queued → Accepted → Running → Succeeded or Failed; cancellation of pending commands and offline queueing as specified in Q10. Exact state machine is LLM-123/124 work. Operational agent states Listening, Working, Offline are proposed only.
+
+```mermaid
+flowchart LR
+ S[Session execution evidence] --> T[Capture mechanism TBD]
+ T --> DB[(PostgreSQL)]
+ D[Daemon heartbeat] --> DB
+ DB --> H[Health dashboard]
+ F[Founder] --> M[MCP request]
+ M --> O[On-demand LOG or RETRO]
+ DB --> O
+ O -->|Versioned Markdown and JSONB| DB
+ DB -->|Retrieve via MCP| F
+ O -.->|LOG only, explicit founder request| L[Linear publication]
+```
+
+## 4. Milestone 1 remaining design ownership
+
+| Issue | Remaining design |
+|---|---|
+| [LLM-122](https://linear.app/ai-reference-library/issue/LLM-122) | Finalize and publish reusable role contracts and DT governance; decisions recorded, draft artifacts still subject to approval. |
+| [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123) | Railway/MCP, durable commands, authorization and permission model, authenticated identities, persistence and approval binding. |
+| [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124) | Define daemon access precisely, including local-file restrictions, on-site prerequisites/configuration, session API, context acquisition, automated PLAN runtime, event collection, session reuse/closure, deduplication and permission enforcement. Compare custom daemon and OpenClaw without assuming adoption. |
+| [LLM-125](https://linear.app/ai-reference-library/issue/LLM-125) | Formal delivery states/transitions, QA-first branch/test preparation, correction routes and counters, CI failure handling, exact revision evidence (including no repeated REV after QA corrections), founder-approved integration and cleanup, and operational labels. |
+| [LLM-126](https://linear.app/ai-reference-library/issue/LLM-126) | Telemetry, redaction, evidence attribution, LOG/RETRO report contracts and health UI; respect daemon access boundaries. |
+| [LLM-127](https://linear.app/ai-reference-library/issue/LLM-127) | Confirm acceptance count, requirements-to-evidence traceability and incremental implementation roadmap; founder approval before implementation. |
+
+LLM-118 original discovery and LLM-121 initial planning role definition are closed. Their approved amendments remain applicable. Heartbeat parameters, acceptance repetition count, exact permission enforcement and runtime/protocol implementation choices remain open as above.
+
+## 5. Revision record
+
+- 15 December 2026: Initial living design consolidated from the complete LLM-118 export, LLM-121 planning governance, LLM-122 approved delivery decisions and the founder's latest clarifications. Replaced mandatory SUP and manual per-role staffing with deterministic orchestration; added QA-first workflow and bounded PLAN correction; allowed QA-owned tests; retained sessions through corrections; set shared configurable correction limit with per-route counters; retained explicit founder merge approval with DEV integration; specified Planned prerequisites/permissions; recorded no automatic repeated REV after QA corrections. Detailed daemon access deferred to LLM-124. PLAN.md amended in commit [1687fa7](https://github.com/slavch3g/Orchestrator-Lab/commit/1687fa7bc45b2d9e9bd83f17f9bc4cb1a3d8f52f).
