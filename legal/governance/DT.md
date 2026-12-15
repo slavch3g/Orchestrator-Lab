@@ -28,15 +28,15 @@ Permissions are explicitly assigned, issue-scoped and revocable under owner auth
 |---|---|---|---|---|---|
 | Owner | Approves material scope/governance decisions | As owner, outside agent contract | As owner | Accepts or rejects delivery | Authorizes merge/deploy |
 | PLAN | Refine within scope; maintain planning records | No | Specify expectations, not implementation | Assess readiness | No |
-| DEV | Raise ambiguity; do not change approved scope or acceptance to bypass gates | Write within assignment | Write own implementation tests; respect independent QA tests | Supply evidence | Merge and clean up only with explicit authorization |
+| DEV | Raise ambiguity; do not change approved scope or acceptance to bypass gates | Write within assignment | Write own implementation tests; read/run but never modify QA-owned tests | Supply evidence | Merge and clean up only with explicit authorization |
 | REV | Read | Read only | Read/run only | Technical review and addressed findings | No |
-| QA | Challenge readiness, propose corrections | Read only; prepare issue branch where assigned | Write own assigned tests if authorized; run tests | Independent functional verification and branch/test handoff | No |
+| QA | Challenge readiness, propose corrections | Read only; prepare issue branch where assigned | Own corrections to assigned QA tests if authorized; run tests and reverify | Independent functional verification and branch/test handoff | No |
 | SUP | Advisory exception analysis | No by default | No by default | Inspect evidence within permission | No independent authorization |
 | LOG | Read | Read only if permitted and necessary | Read evidence | Persist reports; publish only on explicit authorization | No |
 | RETRO | Read | Read only if permitted and necessary | Read evidence | Persist reports and recommend changes | No |
 | Orchestrator | Route predefined work and context | No direct code changes or repository operations | No direct test operations | Consume authorized outcome evidence | Trigger authorized agent; no direct integration |
 
-Do not change approved acceptance criteria to make a failing result pass. DEV and QA must coordinate test ownership; changes to independent acceptance tests must be justified and reverified, never silently weaken the oracle. The project determines whether role boundaries are behavioral context instructions or additional technical restrictions. Do not claim prompt-based permissions create isolation or guarantee compliance. Distinguish role instructions from authenticated control-plane authorization. No role grants itself permissions.
+Do not change approved acceptance criteria to make a failing result pass. DEV must not modify QA-owned tests. QA owns modifications to its independent tests, records the reason for corrections and performs applicable re-verification. Never weaken the test oracle to conceal a failure. The project determines whether role boundaries are behavioral context instructions or additional technical restrictions. Do not claim prompt-based permissions create isolation or guarantee compliance. Distinguish role instructions from authenticated control-plane authorization. No role grants itself permissions.
 
 ## 4. Handoffs and transitions
 
@@ -54,6 +54,17 @@ Requested action: <bounded correction>
 The orchestrator checks the author/session identity, assigned role, issue/attempt, expected current step, permitted recipient, outcome and relevant revision before accepting a transition. This is a routing and authorization check, not an assessment of the substance or quality of another agent's work. A free-text comment, label or apparent sender name alone cannot authorize an action. Invalid, stale or duplicate handoffs must not start another agent or reset counters. Persist correlation and accepted transition state; exact schema, authentication and idempotency mechanisms are project execution-design decisions.
 
 Delivery agents post evidence and addressed outcomes, not arbitrary instructions to other roles. Under self-managed delivery, the active role completes and verifies permitted issue status/phase updates before posting its final handoff, then stops lifecycle writes while idle. The next assigned role takes ownership when activated. Exact transition and failed-write handling belong to the project execution design. Detailed technical findings belong in the designated review artifact; link them from the issue handoff. No claim of independent verification without evidence.
+
+REV and QA use four outcomes. These describe handoffs, not new tracker labels:
+
+| Outcome | Meaning |
+|---|---|
+| PASS | All applicable criteria for this review or verification are satisfied; no remaining findings. |
+| PASS_WITH_NOTES | All applicable criteria are satisfied; only advisory findings remain. |
+| CHANGES_REQUESTED | Blocking findings remain and a correction cycle is available. |
+| BLOCKED | Required verification cannot be completed, or blocking findings remain after the applicable correction limit is exhausted. |
+
+Both passing outcomes may advance to the next permitted gate with evidence. A blocked outcome must not trigger another automatic correction at exhaustion. Exact protocol encoding and outcome-to-state mapping are project execution-design decisions.
 
 ### Illustrative role flow
 
@@ -75,11 +86,11 @@ flowchart TD
  R -->|REV to DEV: correction allowed| RD[Resume DEV]
  RD -->|DEV to REV: corrected| R
  R -->|Blocking; limit reached| B
- R -->|REV pass| V
+ R -->|PASS / PASS_WITH_NOTES| V
  V -->|QA to DEV: correction allowed| QD[Resume DEV for QA correction]
  QD -->|Return according to project re-review policy| V
  V -->|Blocking; limit reached| B
- V -->|Pass| G[Applicable gates and CI]
+ V -->|PASS / PASS_WITH_NOTES| G[Applicable gates and CI]
  N -->|Acceptance criteria met| G
  N -->|Blocking finding| B
  G -->|Merge required and gates passed| F[Owner approval gate]

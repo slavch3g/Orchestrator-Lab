@@ -48,7 +48,7 @@ Use one persistent session per role per issue during a delivery attempt. Retain 
 |---|---|
 | PLAN | Independent planning; issue specification, workflow, readiness, bounded readiness corrections. No implementation or execution authorization. |
 | QA | Mandatory initial readiness challenge, issue-branch preparation and test preparation for development issues; otherwise selected by PLAN where needed. Independent functional/acceptance/regression verification. Can write its assigned tests, not application code. |
-| DEV | Implementation, corrections and permanent implementation-related tests; authorized merge and cleanup after founder approval. |
+| DEV | Implementation, corrections and own implementation tests; read/run but never modify QA-owned tests; authorized merge and cleanup after founder approval. |
 | REV | Independent technical correctness, architecture, security, maintainability and test-quality review. Read-only with respect to tracked repository files. |
 | SUP | Optional exception-handling/advisory role; no mandatory coordination, self-granted permissions or autonomous reserved decisions. |
 | LOG | On-demand evidence analysis and reporting. |
@@ -98,7 +98,7 @@ One shared Linear integration identity for MVP. Individually authenticated inter
 
 ### Q17 — Workspace isolation and concurrency?
 
-One active DT globally, one selected repository, one checkout, no worktrees or additional workspace isolation. Active role work is sequential; independent sessions, not independent environments. DEV owns application implementation. QA may write its own assigned tracked tests, but not application code. REV may inspect/run tests and report findings but not modify tracked files. LOG/RETRO are read-only with respect to implementation and planning records. The founder accepts the baseline residual shared-workspace risk; monitor violations. Role-specific test/file boundaries are stated in agent context for MVP; no additional technical workspace isolation or local permission enforcement is required.
+One active DT globally, one selected repository, one checkout, no worktrees or additional workspace isolation. Active role work is sequential; independent sessions, not independent environments. DEV owns application implementation. QA may write and correct its own assigned tracked tests, but not application code. DEV must not modify QA-owned tests. QA documents any test correction and performs applicable re-verification. REV may inspect/run tests and report findings but not modify tracked files. LOG/RETRO are read-only with respect to implementation and planning records. The founder accepts the baseline residual shared-workspace risk; monitor violations. Role-specific test/file boundaries are stated in agent context for MVP; no additional technical workspace isolation or local permission enforcement is required.
 
 ### Q18 — Git and delivery workflow?
 
@@ -132,6 +132,8 @@ Other approved active phases: Coding, Debugging, Testing, Verifying, CI, Idle, R
 Apply `Planned` only when PLAN validates specification readiness. Preserve it through delivery and completion; remove on material changes requiring replanning and restore after validation. It does not imply execution authorization or resolved dependencies. M1 (Define MVP, #F9E79F), M2 (Build MVP, #F4D03F), M3 (Post-MVP improvements, #B7950B) are mutually exclusive milestone classification labels, independent of Agent phase and Planned. Use the actual milestone and leave milestone-less issues unclassified.
 
 When QA or REV requests corrections, replace Reviewed (if present) with Changes requested and use In Progress while corrections are pending. Use the appropriate active phase when work resumes. Reviewed is reserved for the founder approval gate once all applicable verification passes; do not misrepresent it as evidence that REV inspected the final candidate. The exact revision-level gate semantics under the approved no-repeat-REV policy remain for LLM-125.
+
+REV and QA report evidence-backed outcomes: PASS (all applicable criteria satisfied, no remaining findings), PASS_WITH_NOTES (only advisory findings remain and all applicable criteria are satisfied), CHANGES_REQUESTED (blocking findings and correction available), or BLOCKED (required verification cannot be completed or blocking findings remain after exhaustion). These are handoff outcomes, not additional labels. Apply the existing approved status/phase procedure. Exact outcome-to-state mapping belongs to LLM-125.
 
 ### Q21 — Correction limit?
 
@@ -249,14 +251,14 @@ flowchart TD
  Q -->|Blocking and limit exhausted| B[Blocked: founder decision]
  D -->|Required REV| R[REV: technical review]
  D -->|No REV required by workflow| V[QA: final verification]
- R -->|Pass| V
+ R -->|PASS / PASS_WITH_NOTES| V
  R -->|Changes and counter available| RD[Resume DEV: REV corrections]
  RD --> R
  R -->|Blocking and limit exhausted| B
  V -->|Changes and counter available| QD[Resume DEV: QA corrections]
  QD -->|No repeated REV| V
  V -->|Blocking and limit exhausted| B
- V -->|Pass| CI[Required CI evidence]
+ V -->|PASS / PASS_WITH_NOTES| CI[Required CI evidence]
  CI -->|All required gates pass| C[Promote for approval; may close DEV, REV, QA]
  CI -->|Unresolved blocking failure| B
  C --> F[In Review + Reviewed: founder merge approval]
@@ -368,3 +370,5 @@ LLM-118 original discovery and LLM-121 initial planning role definition are clos
 - 15 December 2026: Board review Q3 (LLM-122) approved: QA prepares the development issue branch from the authorized target, writes its tests and hands the branch, baseline/test revision and readiness evidence to DEV. The daemon performs no repository operations. Details belong to LLM-125.
 
 - 15 December 2026: Board review Q3b (LLM-122) approved self-managed agents for MVP. Each active role owns its permitted operational Linear updates before handoff; PLAN owns Planned readiness. The daemon orchestrates sessions without writing lifecycle fields. SUP remains optional. Transition/failure mechanics are assigned to LLM-124/125.
+
+- 15 December 2026: Board review Q4 (LLM-122) approved four REV/QA handoff outcomes (PASS, PASS_WITH_NOTES, CHANGES_REQUESTED, BLOCKED) and exclusive QA ownership of changes to QA-owned tests. DEV must not modify them. Exact encoding and transition mapping are LLM-125 work.
