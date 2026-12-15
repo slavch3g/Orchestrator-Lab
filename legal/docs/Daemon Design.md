@@ -1,6 +1,6 @@
 # Local daemon — MVP design
 
-**Status:** Eight founder-approved design decisions, 15 December 2026. Planning artifact only; no implementation, installation, deployment or live execution authorized.
+**Status:** Design approved and accepted by the founder, 15 December 2026 (LLM-124 complete). Planning artifact only; no implementation, installation, deployment or live execution authorized.
 
 **Authority:** [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124), [living MVP design](Orchestrator%20MVP%20Design.md), [DT governance](../governance/DT.md), [PLAN](../roles/PLAN.md). The living design and founder decision comments govern conflicts.
 
@@ -74,4 +74,4 @@ No automatic restart, recovery or replay. A lost connection may prevent immediat
 - Feasibility: verify installed app-server initialization, persistent independent threads, model/reasoning support, agent artifact access, event fields/coverage, interruption/close behavior and safe handling of uncertain RPC effects. No live trial conducted.
 - LLM-127: incorporate positive/negative acceptance tests and incremental build sequencing. Automatic restart/reconciliation remains LLM-119; offline queue LLM-128.
 
-Founder has approved the eight design choices; final interface details and capability evidence remain outstanding. No application code or infrastructure changed.
+Founder accepted the completed planning artifact. Final interface details remain assigned to LLM-123/125/126; local feasibility and capability checks remain prerequisites for M2 implementation planning and verification (LLM-129). No application code or infrastructure changed.
