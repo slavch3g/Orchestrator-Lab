@@ -32,7 +32,7 @@ Linear issue descriptions contain scope, requirements, acceptance criteria, exec
 
 ### Q3 — Must SUP mediate every handoff?
 
-No. PLAN defines the issue-specific flow, allowed recipients and conditional transitions. The daemon monitors the issue, authenticates and validates addressed outcomes against the current assignment and permitted transitions, then triggers/resumes the permitted recipient. It orchestrates and routes outcomes; it does not substantively evaluate another agent's work. Prevent duplicates and unauthorized scope expansion. SUP is optional for exception handling, not a mandatory coordinator. A comment prefix, status or label alone is not authorization. Exact message schema and identity binding remain open in LLM-123/124/125.
+No. PLAN defines the issue-specific flow, allowed recipients and conditional transitions. The daemon monitors the issue, authenticates and validates addressed outcomes against the current assignment and permitted transitions, then triggers/resumes the permitted recipient. It orchestrates and routes outcomes; it does not substantively evaluate another agent's work or write operational Linear statuses and labels. Each sequentially active role manages those fields within its assigned authority before posting its addressed handoff. Prevent duplicates and unauthorized scope expansion. SUP is optional for exception handling, not a mandatory coordinator. A comment prefix, status or label alone is not authorization. Exact message schema and identity binding remain open in LLM-123/124/125.
 
 ### Q4 — Who assigns agents?
 
@@ -111,6 +111,8 @@ Explicit founder approval for every PR merge. No pre-authorized merges. When req
 ### Q20 — Linear lifecycle and labels?
 
 Use founder-approved procedure and latest amendments; never invent labels or silently deviate. Apply at most one active Agent phase, preserve applicable roadmap/provenance and milestone labels. General `In progress` is the fallback when the correct active phase is uncertain.
+
+MVP uses self-managed agents. The active assigned role updates permitted issue status and phase, verifies its updates and posts its addressed outcome/handoff before becoming idle. Idle roles do not write lifecycle fields. The next role takes ownership on activation. PLAN owns specification and Planned readiness changes, including during bounded specification corrections. On-demand LOG/RETRO do not modify the source issue's delivery status merely by reporting on it. The daemon monitors comments and triggers, resumes or closes sessions; operational tracker updates belong to agents, not the daemon. Retain authenticated authorization and permitted-transition checks. Exact transition ownership mechanics and failed-write handling belong to LLM-124/125.
 
 | Situation | Status | Agent phase |
 |---|---|---|
@@ -320,7 +322,7 @@ sequenceDiagram
  end
 ```
 
-Operational handoffs occur through validated Linear comments; the diagram abstracts transport. Retained sessions wait idle. If a blocking finding remains after its permitted correction, stop and escalate rather than following the success path.
+Operational handoffs occur through validated Linear comments; the diagram abstracts transport. Each active role completes its own permitted status and phase updates before handing off. Retained sessions wait idle without lifecycle writes. If a blocking finding remains after its permitted correction, stop and escalate rather than following the success path.
 
 ### 3.4 Command and reporting lifecycle
 
@@ -347,7 +349,7 @@ flowchart LR
 | [LLM-122](https://linear.app/ai-reference-library/issue/LLM-122) | Finalize and publish reusable role contracts and DT governance; decisions recorded, draft artifacts still subject to approval. |
 | [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123) | Railway/MCP, online command protocol and durable audit records (no offline queue), control-plane authorization, authenticated identities, persistence and approval binding. |
 | [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124) | Define daemon access precisely, including local-file restrictions, on-site prerequisites/configuration, session API, context acquisition, automated PLAN runtime, event collection, session reuse/closure, deduplication, context-based role permissions and command authorization. Compare custom daemon and OpenClaw without assuming adoption. |
-| [LLM-125](https://linear.app/ai-reference-library/issue/LLM-125) | Formal delivery states/transitions, QA-first branch/test preparation, correction routes and counters, CI failure handling, exact revision evidence (including no repeated REV after QA corrections), founder-approved integration and cleanup, and operational labels. |
+| [LLM-125](https://linear.app/ai-reference-library/issue/LLM-125) | Formal delivery states/transitions, QA-first branch/test preparation, correction routes and counters, CI failure handling, exact revision evidence (including no repeated REV after QA corrections), founder-approved integration and cleanup, and self-managed agent operational status/label transitions. |
 | [LLM-126](https://linear.app/ai-reference-library/issue/LLM-126) | Telemetry, redaction, evidence attribution, LOG/RETRO report contracts and health UI; respect daemon access boundaries. |
 | [LLM-127](https://linear.app/ai-reference-library/issue/LLM-127) | Confirm acceptance count, requirements-to-evidence traceability and incremental implementation roadmap; founder approval before implementation. |
 
@@ -364,3 +366,5 @@ LLM-118 original discovery and LLM-121 initial planning role definition are clos
 - 15 December 2026: Board review Q2 (LLM-122) and XYZ decomposition amendment (LLM-121): PLAN owns specification assessment and re-estimation after QA corrections; an increase of two or more scale positions in any digit requires founder approval. Any digit 8 requires decomposition into separately estimated sub-issues and founder approval before execution. The daemon routes outcomes without evaluating agent work. Existing correction limits and reserved scope/permission approvals remain applicable.
 
 - 15 December 2026: Board review Q3 (LLM-122) approved: QA prepares the development issue branch from the authorized target, writes its tests and hands the branch, baseline/test revision and readiness evidence to DEV. The daemon performs no repository operations. Details belong to LLM-125.
+
+- 15 December 2026: Board review Q3b (LLM-122) approved self-managed agents for MVP. Each active role owns its permitted operational Linear updates before handoff; PLAN owns Planned readiness. The daemon orchestrates sessions without writing lifecycle fields. SUP remains optional. Transition/failure mechanics are assigned to LLM-124/125.

@@ -1,6 +1,6 @@
 # PLAN — Planning role
 
-**Status:** Approved by the project owner on 15 December 2026; amended to reflect LLM-122 decisions and Board review Q1–Q3.
+**Status:** Approved by the project owner on 15 December 2026; amended to reflect LLM-122 decisions and Board review Q1–Q3b.
 
 ## 1. Mission
 
@@ -176,7 +176,7 @@ Retrieve and verify the project's latest approved labeling procedure before work
 | Specification ready for delivery | Todo | None |
 | Planning-only issue completed | Done | None |
 
-Use the approved general `In progress` label when the appropriate active phase cannot be determined. Maintain at most one active Agent phase. Preserve applicable milestone, roadmap, and provenance labels; keep milestone classification consistent with actual milestone membership. Do not apply a planning-specific status transition to an active delivery issue without respecting delivery governance.
+Use the approved general `In progress` label when the appropriate active phase cannot be determined. Maintain at most one active Agent phase. Preserve applicable milestone, roadmap, and provenance labels; keep milestone classification consistent with actual milestone membership. Do not apply a planning-specific status transition to an active delivery issue without respecting delivery governance. Where the project uses self-managed agents, PLAN manages the permitted status and phase of its active planning or specification-correction assignment, retains ownership of Planned readiness, and completes permitted tracker updates before posting its addressed handoff. Do not change operational status or labels after handing off, unless activated again.
 
 ### Planned label
 
