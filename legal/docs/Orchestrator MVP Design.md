@@ -16,7 +16,7 @@
 
 ## 1. MVP definition
 
-A founder-controlled system that eliminates manual prompt/handoff copying and terminal commands across planning, delivery and retrospective analysis. PLAN prepares issue-specific workflows. A deterministic local daemon orchestrates the required agent sessions, monitors addressed Linear comments and supplies instructions; no mandatory SUP agent is needed. QA starts every delivery issue. The selected roles execute within one issue-specific Delivery Team (DT), one selected repository and one checkout. Railway hosts FastMCP and PostgreSQL. GitHub PRs carry technical evidence, Linear issues and comments carry specifications and operational communications, and a read-only React dashboard shows health only. Founder retains control of execution authorization, scope, permissions, every merge and deployment. DEV performs authorized integration and cleanup. LOG and RETRO produce on-demand reports from centralized evidence.
+A founder-controlled system that eliminates manual prompt/handoff copying and terminal commands across planning, delivery and retrospective analysis. PLAN prepares issue-specific workflows. A deterministic local daemon orchestrates the required agent sessions, monitors addressed Linear comments and supplies instructions; no mandatory SUP agent is needed. QA readiness and test preparation start every development issue; PLAN selects appropriate roles and verification for other issues. The selected roles execute within one issue-specific Delivery Team (DT), one selected repository and one checkout. Railway hosts FastMCP and PostgreSQL. GitHub PRs carry technical evidence, Linear issues and comments carry specifications and operational communications, and a read-only React dashboard shows health only. Founder retains control of execution authorization, scope, permissions, every merge and deployment. DEV performs authorized integration and cleanup. LOG and RETRO produce on-demand reports from centralized evidence.
 
 ## 2. Current requirements register (Q1–Q33)
 
@@ -36,7 +36,7 @@ No. PLAN defines the issue-specific flow, allowed recipients and conditional tra
 
 ### Q4 — Who assigns agents?
 
-After the founder authorizes an issue's delivery, the daemon selects and initializes the required roles according to the Planned workflow, without requesting repeated founder staffing approvals. QA readiness starts the default development workflow. The daemon triggers only the roles needed during the DT cycle, not all roles at initialization; DEV is not universally required. Required verification gates remain applicable. SUP may be selected for an exception where appropriate. No automatic global scheduling or unauthorized self-assignment. Scope, permission increases, execution authorization and reserved approvals remain with the founder.
+After the founder authorizes an issue's delivery, the daemon selects and initializes the required roles according to the Planned workflow, without requesting repeated founder staffing approvals. QA readiness and test preparation are mandatory for development issues. For non-development issues, PLAN determines whether QA or other independent verification is needed. The daemon triggers only the roles needed during the DT cycle, not all roles at initialization; DEV is not universally required. Required verification gates remain applicable. SUP may be selected for an exception where appropriate. No automatic global scheduling or unauthorized self-assignment. Scope, permission increases, execution authorization and reserved approvals remain with the founder.
 
 ### Q5 — How are sessions managed?
 
@@ -47,7 +47,7 @@ Use one persistent session per role per issue during a delivery attempt. Retain 
 | Role | Responsibility and boundary |
 |---|---|
 | PLAN | Independent planning; issue specification, workflow, readiness, bounded readiness corrections. No implementation or execution authorization. |
-| QA | Mandatory initial readiness challenge and test preparation; independent functional/acceptance/regression verification. Can write its assigned tests, not application code. |
+| QA | Mandatory initial readiness challenge and test preparation for development issues; otherwise selected by PLAN where needed. Independent functional/acceptance/regression verification. Can write its assigned tests, not application code. |
 | DEV | Implementation, corrections and permanent implementation-related tests; authorized merge and cleanup after founder approval. |
 | REV | Independent technical correctness, architecture, security, maintainability and test-quality review. Read-only with respect to tracked repository files. |
 | SUP | Optional exception-handling/advisory role; no mandatory coordination, self-granted permissions or autonomous reserved decisions. |
@@ -82,11 +82,11 @@ Read-only health indicators only. Commands through ChatGPT/MCP. Communication ti
 
 ### Q13 — What is a DT?
 
-One issue-specific team, named by issue (e.g. DT-LLM-122), with one globally active DT. PLAN defines the workflow and required roles. Deterministic orchestration replaces the mandatory SUP. QA starts the default development workflow; agents join as needed during the cycle, without requiring every role at initialization. DEV is optional when no implementation is needed. Retain issue sessions for subsequent tasks as applicable. LOG and RETRO are on demand outside standard delivery. DEV, REV and QA sessions may be closed upon promotion for founder approval, before the decision. If merge/cleanup is required, a new DEV session may be initialized after explicit approval. DT ends after verified completion or is held/stopped according to founder decision. Batches are deferred.
+One issue-specific team, named by issue (e.g. DT-LLM-122), with one globally active DT. PLAN defines the workflow and required roles. Deterministic orchestration replaces the mandatory SUP. QA starts every development workflow; for other issues PLAN selects QA or other verification when needed. Agents join as needed during the cycle, without requiring every role at initialization. DEV is optional when no implementation is needed. Retain issue sessions for subsequent tasks as applicable. LOG and RETRO are on demand outside standard delivery. DEV, REV and QA sessions may be closed upon promotion for founder approval, before the decision. If merge/cleanup is required, a new DEV session may be initialized after explicit approval. DT ends after verified completion or is held/stopped according to founder decision. Batches are deferred.
 
 ### Q14 — How are agents initialized and delegation introduced?
 
-The daemon triggers required role sessions as needed on authorized demand according to the Planned workflow; QA-first remains the default development route, with no requirement to initialize all roles upfront. PLAN defines model/role/configuration, and the daemon handles on-site needs and orchestration. Routine in-scope decisions and corrections do not require founder approval. Optional SUP defaults to advisory; any additional authority must be explicitly granted per DT. The earlier proposed delegation levels 0 advisory, 1 staffing, 2 coordination, 3 routine autonomy are not a finalized permission matrix and do not imply mandatory SUP or new authority. Agent role permissions are supplied in context for MVP; command authorization and exact daemon access: LLM-123/124. Never authorize merges automatically.
+The daemon triggers required role sessions as needed on authorized demand according to the Planned workflow; QA-first is mandatory for development, with QA or independent verification for other issues selected by PLAN. No requirement to initialize all roles upfront. PLAN defines model/role/configuration, and the daemon handles on-site needs and orchestration. Routine in-scope decisions and corrections do not require founder approval. Optional SUP defaults to advisory; any additional authority must be explicitly granted per DT. The earlier proposed delegation levels 0 advisory, 1 staffing, 2 coordination, 3 routine autonomy are not a finalized permission matrix and do not imply mandatory SUP or new authority. Agent role permissions are supplied in context for MVP; command authorization and exact daemon access: LLM-123/124. Never authorize merges automatically.
 
 ### Q15 — How are permissions scoped?
 
@@ -102,7 +102,7 @@ One active DT globally, one selected repository, one checkout, no worktrees or a
 
 ### Q18 — Git and delivery workflow?
 
-Founder chooses target branch per issue; target changes require founder approval. Where implementation is required, preserve the issue-branch/PR workflow. QA challenges the issue and prepares tests before DEV starts; advisory findings go to the required delivery role. Non-implementation issues follow their specified role workflow without an unnecessary DEV or merge. Blocking readiness findings go to PLAN for bounded correction and return to QA. DEV considers QA findings and implements; REV conducts required independent review; QA executes independent verification; required CI must pass before founder approval. Changes requested by REV return to DEV then REV. Changes requested by QA after implementation return to DEV then directly to QA, without automatic repeated REV. Preserve actual reviewed revision and final candidate as distinct evidence. DEV merges only after explicit founder approval and performs cleanup. Branch/test preparation details, exact evidence gates and approval binding belong to LLM-125.
+Founder chooses target branch per issue; target changes require founder approval. Where implementation is required, preserve the issue-branch/PR workflow. QA challenges the issue and prepares tests before DEV starts; advisory findings go to the required delivery role. Non-development issues follow their specified role workflow; QA or independent verification is included when PLAN determines it is needed, without an unnecessary DEV or merge. Blocking readiness findings go to PLAN for bounded correction and return to QA. DEV considers QA findings and implements; REV conducts required independent review; QA executes independent verification; required CI must pass before founder approval. Changes requested by REV return to DEV then REV. Changes requested by QA after implementation return to DEV then directly to QA, without automatic repeated REV. Preserve actual reviewed revision and final candidate as distinct evidence. DEV merges only after explicit founder approval and performs cleanup. Branch/test preparation details, exact evidence gates and approval binding belong to LLM-125.
 
 ### Q19 — Merge authority?
 
@@ -233,9 +233,11 @@ Linear owns specifications and operational messages. GitHub owns source/PR evide
 ```mermaid
 flowchart TD
  P[PLAN: Planned issue and workflow] --> A[Founder authorizes attempt]
- A --> Q[QA: challenge readiness and prepare tests]
+ A --> S[Select issue-specific workflow]
+ S -->|Development: QA mandatory| Q[QA: challenge readiness and prepare tests]
+ S -->|Non-development| N[Invoke needed roles per workflow]
  Q -->|Ready: implementation needed| D[DEV: implement with QA findings]
- Q -->|Ready: no implementation needed| N[Invoke needed roles per workflow]
+ Q -->|Ready: no implementation needed| N
  N -->|Acceptance criteria and applicable approvals met| E[Done]
  N -->|Blocking finding| B
  Q -->|Blocking and counter available| PL[PLAN: refine within approved scope]
@@ -265,7 +267,7 @@ QA readiness, REV and final QA use independent per-route counters with the same 
 
 **Known residual risk:** After QA-driven DEV corrections, the final candidate may contain changes not covered by the earlier REV. Do not claim independent technical review of a revision that REV did not inspect. Final QA and required CI still apply. The founder receives the actual evidence; exact revision binding and presentation are open in LLM-125.
 
-### 3.3 Session lifecycle and handoffs
+### 3.3 Session lifecycle and handoffs — QA-selected example
 
 ```mermaid
 sequenceDiagram
@@ -352,4 +354,6 @@ LLM-118 original discovery and LLM-121 initial planning role definition are clos
 
 - 15 December 2026: Initial living design consolidated from the complete LLM-118 export, LLM-121 planning governance, LLM-122 approved delivery decisions and the founder's latest clarifications. Replaced mandatory SUP and manual per-role staffing with deterministic orchestration; added QA-first workflow and bounded PLAN correction; allowed QA-owned tests; retained sessions through corrections; set shared configurable correction limit with per-route counters; retained explicit founder merge approval with DEV integration; specified Planned prerequisites/permissions; recorded no automatic repeated REV after QA corrections. Detailed daemon access deferred to LLM-124. PLAN.md amended in commit [1687fa7](https://github.com/slavch3g/Orchestrator-Lab/commit/1687fa7bc45b2d9e9bd83f17f9bc4cb1a3d8f52f).
 
-- 15 December 2026: Founder deferred offline command queueing to M3 ([LLM-128](https://linear.app/ai-reference-library/issue/LLM-128)); clarified on-demand role invocation and optional DEV, correction label transitions, session closure before founder decision, and context-based MVP role permissions. See approved decision comments in LLM-118, LLM-122 and LLM-125. QA-first is retained from the earlier approval; role selection clarification is interpreted as removing universal DEV and upfront staffing, not reversing QA readiness. Technical access remains LLM-124 work.
+- 15 December 2026: Founder deferred offline command queueing to M3 ([LLM-128](https://linear.app/ai-reference-library/issue/LLM-128)); clarified on-demand role invocation and optional DEV, correction label transitions, session closure before founder decision, and context-based MVP role permissions. See approved decision comments in LLM-118, LLM-122 and LLM-125. QA-first was retained at that point; the subsequent Board review decision below clarifies its applicability. Technical access remains LLM-124 work.
+
+- 15 December 2026: Board review Q1 (LLM-122) approved: QA-first readiness and test preparation are mandatory for development issues only. For other issues, PLAN determines whether QA or other independent verification is needed; the daemon follows the approved issue-specific workflow. This supersedes the earlier universal QA requirement.
