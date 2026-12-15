@@ -1,0 +1,77 @@
+# Local daemon — MVP design
+
+**Status:** Eight founder-approved design decisions, 15 December 2026. Planning artifact only; no implementation, installation, deployment or live execution authorized.
+
+**Authority:** [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124), [living MVP design](Orchestrator%20MVP%20Design.md), [DT governance](../governance/DT.md), [PLAN](../roles/PLAN.md). The living design and founder decision comments govern conflicts.
+
+## 1. Runtime and responsibilities
+
+Minimal custom deterministic daemon with local Codex app-server. OpenClaw is not selected unless a material capability gap warrants a new founder decision. Automated PLAN correction runs through the same app-server. Owner-initiated planning may remain in ChatGPT.
+
+| Resource | Approved boundary |
+|---|---|
+| Linear | Read issues and comments; agents own operational updates |
+| Railway | Maximum feasible access within the Orchestrator project; founder retains deployment and other reserved authority |
+| Codex app-server | Start/resume/interrupt/close sessions; receive events |
+| Local project files | No direct access; pass working directory and configuration |
+| GitHub | No direct access; agents perform repository operations |
+
+Broad Railway access is not authorization for unapproved deployment, deletion, permission expansion or other reserved actions. Exact credential scopes belong to LLM-123. No technical role-specific local isolation added for MVP. Do not confuse behavioral instructions with a security boundary.
+
+## 2. Start, poll, dispatch, stop
+
+- Start the selected local app-server and initialize the adapter; report readiness. No automatic system-start/recovery in MVP.
+- Poll the hosted control plane over outbound HTTP, send heartbeat and execution status; Railway persists commands and execution records. No persistent Railway WebSocket, local inbound listener or offline command queue. Commands expire when the daemon is unavailable.
+- Accept authorized commands only. Correlate issue, DT, attempt, role and session; check recorded eligibility/identity and permitted routing, not substantive agent work. One globally active DT, one checkout, sequential active role work.
+- Dispatch the required role with reference-based bootstrap and exact planned model/reasoning. Monitor addressed comments and app-server events. No direct file reads, git operations or operational Linear writes. Do not silently substitute models.
+- Interrupt affected execution on founder stop/revocation; prevent further triggers. Report failures through Railway. No automatic retries of uncertain side effects.
+
+## 3. Bootstrap envelope
+
+Logical fields (not final wire schema): role; role-contract location; project/repository; local working directory; authorized target branch; Linear issue ID; governance/workflow and evidence references; planned model/reasoning; authorized permissions; founder instructions; DT, attempt and session correlation IDs. Agents retrieve artifacts and assemble context. Persist bootstrap references and identity in PostgreSQL. Resume with only new instructions/findings/context changes. Do not pass raw credentials in prompts or logs. If a necessary reference or permission is missing, assigned agent reports the blocker.
+
+## 4. Session adapter
+
+Working = active turn; Idle = retained thread with no active assignment; Closed = intentionally ended for this workflow; Failed = unexpected interruption. These are logical Orchestrator states. One persistent Codex thread per role/attempt, reused for corrections. Close DEV/REV/QA when promoted to founder approval; integration uses a fresh DEV thread only after explicit approval. Retain evidence; closing does not imply deleting thread history. Runtime mapping must be verified.
+
+Documentation-based candidate mapping, subject to the installed version:
+
+| Operation | Candidate app-server interface |
+|---|---|
+| Initialize local client | Default stdio JSON-RPC; initialize/initialized |
+| Create role context | thread/start; then turn/start |
+| Continue retained role | thread/resume as needed; turn/start on the same thread |
+| Interrupt | turn/interrupt; confirm execution actually stopped |
+| Observe | Streamed notifications, including turn and item lifecycle |
+| Close | End workflow ownership and use supported thread/session release; verify exact semantics |
+
+These are proposed adapter mappings, not additional founder decisions or tested capabilities. Generate/inspect the installed version's protocol schema in a separately authorized feasibility step. Official documentation: https://developers.openai.com/codex/app-server ; https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md . Default stdio is a candidate local transport, distinct from approved HTTP polling to Railway. Do not rely on an RPC response alone for success or assume start operations are idempotent. A reported app-server issue illustrates ambiguous retries: https://github.com/openai/codex/issues/67930 (unverified against our installed version).
+
+## 5. Handoff and telemetry
+
+Structured Linear comments: sender/recipient role, DT/attempt/session IDs, outcome, requested action, evidence references; correlate with issue and actual assignment. Authenticated identity binding must not rely solely on text claiming a role or session. Deduplicate accepted handoffs and do not replay uncertain operations. Agents decide outcomes, apply approved labels before handoff and relinquish lifecycle ownership while idle. LLM-123/125 finalize schema, identity binding and transition semantics.
+
+Receive app-server events and forward sanitized activity/duration, model/reasoning, available token usage, command/tool calls/errors, transitions and agent outputs to Railway/PostgreSQL. Exclude secrets before transmission/persistence. LOG/RETRO analyze on demand. No direct file tailing or extra continuous LLM logger. LLM-126 defines correlation, event taxonomy, coverage/retention, redaction and reporting.
+
+## 6. Failure behavior
+
+| Condition | Required behavior |
+|---|---|
+| Unexpected session failure | Halt affected DT; report failure to Railway |
+| Founder stop or revocation | Interrupt active execution; prevent further triggers |
+| Railway connectivity loss | Let current turn finish; no subsequent role triggering |
+| Recovery/continuation | Explicit founder authorization; preserve available evidence and sessions |
+| Uncertain side effects | Stop and report; never blindly repeat |
+| Time/credit estimate exceeded | No automatic interruption |
+
+No automatic restart, recovery or replay. A lost connection may prevent immediate reporting or delivery of a stop command; exact detection, acknowledgment, expiry and evidence preservation must be designed with LLM-123/126. Do not claim disconnected execution is remotely stoppable.
+
+## 7. Remaining validation and dependencies
+
+- LLM-123: HTTP/auth, Railway access scope, command expiry, identity and approval binding.
+- LLM-125: addressed outcome transitions, sequential handoff, self-managed status/label semantics.
+- LLM-126: telemetry redaction, event coverage, retention and reports.
+- Feasibility: verify installed app-server initialization, persistent independent threads, model/reasoning support, agent artifact access, event fields/coverage, interruption/close behavior and safe handling of uncertain RPC effects. No live trial conducted.
+- LLM-127: incorporate positive/negative acceptance tests and incremental build sequencing. Automatic restart/reconciliation remains LLM-119; offline queue LLM-128.
+
+Founder has approved the eight design choices; final interface details and capability evidence remain outstanding. No application code or infrastructure changed.

@@ -32,7 +32,7 @@ Linear issue descriptions contain scope, requirements, acceptance criteria, exec
 
 ### Q3 — Must SUP mediate every handoff?
 
-No. PLAN defines the issue-specific flow, allowed recipients and conditional transitions. The daemon monitors the issue, authenticates and validates addressed outcomes against the current assignment and permitted transitions, then triggers/resumes the permitted recipient. It orchestrates and routes outcomes; it does not substantively evaluate another agent's work or write operational Linear statuses and labels. Each sequentially active role manages those fields within its assigned authority before posting its addressed handoff. Prevent duplicates and unauthorized scope expansion. SUP is optional for exception handling, not a mandatory coordinator. A comment prefix, status or label alone is not authorization. Exact message schema and identity binding remain open in LLM-123/124/125.
+No. PLAN defines the issue-specific flow, allowed recipients and conditional transitions. The daemon monitors the issue, authenticates and validates addressed outcomes against the current assignment and permitted transitions, then triggers/resumes the permitted recipient. It orchestrates and routes outcomes; it does not substantively evaluate another agent's work or write operational Linear statuses and labels. Each sequentially active role manages those fields within its assigned authority before posting its addressed handoff. Prevent duplicates and unauthorized scope expansion. SUP is optional for exception handling, not a mandatory coordinator. A comment prefix, status or label alone is not authorization. Structured Linear handoffs include sender and recipient roles, DT/attempt/session identifiers, outcome, requested action and evidence references. Check authenticated assignment identity, permitted routing and deduplication before triggering the recipient. Exact wire schema and identity binding remain open in LLM-123/125.
 
 ### Q4 — Who assigns agents?
 
@@ -40,7 +40,7 @@ After the founder authorizes an issue's delivery, the daemon selects and initial
 
 ### Q5 — How are sessions managed?
 
-Use one persistent session per role per issue during a delivery attempt. Retain the session idle after a handoff; resume it with new findings and changed context for corrections or subsequent verification. QA's readiness and final verification use the same session when available. Sequential active work does not prohibit retaining idle sessions. Listening, Working and Offline are proposed operational states, not final API names. Monitoring should not require LLM calls; durable messages and evidence remain available. When the issue is promoted for founder approval, DEV, REV and QA sessions may be closed before the founder decides. After explicit approval, initialize a new DEV session when needed for authorized merge and cleanup. Unexpected session loss stops the affected workflow and is reported as a failure through the control plane. If the founder revokes authorization, stop affected sessions and prevent further role triggering. Recovery or continuation requires explicit founder authorization. Preserve available evidence; no automatic restart or crash recovery, and do not blindly repeat uncertain operations. The daemon reports health and failures without modifying operational Linear status/phase fields or evaluating agent work.
+Use one persistent session per role per issue during a delivery attempt. Retain the session idle after a handoff; resume it with new findings and changed context for corrections or subsequent verification. QA's readiness and final verification use the same session when available. Sequential active work does not prohibit retaining idle sessions. Approved logical session states: Working (actively executing), Idle (retained context awaiting instruction), Closed (intentionally terminated) and Failed (unexpected interruption). Map these to the installed Codex app-server protocol; these are Orchestrator states, not native API enum values. Monitoring should not require LLM calls; durable messages and evidence remain available. When the issue is promoted for founder approval, DEV, REV and QA sessions close when promoted for founder approval, before the founder decides. After explicit approval, initialize a new DEV session when needed for authorized merge and cleanup. Unexpected session loss stops the affected workflow and is reported as a failure through the control plane. If the founder revokes authorization, stop affected sessions and prevent further role triggering. Recovery or continuation requires explicit founder authorization. Preserve available evidence; no automatic restart or crash recovery, and do not blindly repeat uncertain operations. The daemon reports health and failures without modifying operational Linear status/phase fields or evaluating agent work.
 
 ### Q6 — Which roles exist?
 
@@ -62,7 +62,7 @@ Governance lives under `legal/`. Reusable Markdown role contracts live in `legal
 
 ### Q8 — Which agent runtime?
 
-Local Codex for MVP delivery roles, using a minimal custom daemon with Codex app-server as the selected local execution substrate, subject to feasibility verification. PLAN supports owner-initiated conversational work in ChatGPT and authorized daemon-triggered specification refinement when QA identifies a blocker. The exact runtime for automated PLAN is open in LLM-124; no new cloud-execution authorization follows. Keep the protocol independent of runtime. OpenClaw is not selected for MVP; reconsider only if a material capability gap emerges.
+Local Codex for MVP delivery roles, using a minimal custom daemon with Codex app-server as the selected local execution substrate, subject to feasibility verification. PLAN supports owner-initiated conversational work in ChatGPT and authorized daemon-triggered specification refinement when QA identifies a blocker. Automated PLAN corrections also use local Codex app-server. No new cloud-execution authorization follows. Keep the protocol independent of runtime. OpenClaw is not selected for MVP; reconsider only if a material capability gap emerges.
 
 ### Q9 — How does the founder control execution?
 
@@ -70,11 +70,11 @@ ChatGPT conversationally prepares control commands via custom FastMCP hosted on 
 
 ### Q10 — What happens when the daemon is offline?
 
-The daemon initiates outbound connectivity to Railway; no exposed local inbound ports required. Offline command queueing is excluded from MVP and deferred to M3 ([LLM-128](https://linear.app/ai-reference-library/issue/LLM-128)). Control commands require an available daemon; no automatic deferred delivery. Preserve unique command IDs and online status/audit records. Proposed online lifecycle: Accepted → Running → Succeeded/Failed. Exact unavailable-command response, API and deduplication semantics: LLM-123/124. No automatic crash reconciliation in MVP.
+The daemon polls Railway over outbound HTTP for authorized commands and sends heartbeats and execution status; no exposed local inbound ports or persistent Railway WebSocket connections required. Offline command queueing is excluded from MVP and deferred to M3 ([LLM-128](https://linear.app/ai-reference-library/issue/LLM-128)). Control commands require an available daemon; commands expire if the daemon becomes unavailable, with no automatic deferred delivery or replay. Preserve unique command IDs and online status/audit records. Proposed online lifecycle: Accepted → Running → Succeeded/Failed. Exact unavailable-command response, API and deduplication semantics: LLM-123/124. No automatic crash reconciliation in MVP.
 
 ### Q11 — Health and recovery?
 
-Daemon heartbeats to Railway; PostgreSQL records last heartbeat and execution health, exposed through MCP and a React health dashboard from day one. A 15-second heartbeat and three missed heartbeats/45 seconds remain proposed thresholds. Automatic startup, reconnection/reconciliation and safe interrupted-session recovery are deferred to M3 ([LLM-119](https://linear.app/ai-reference-library/issue/LLM-119)). Offline queueing is also deferred to M3 (LLM-128), separately from startup/recovery. MVP must stop and report unexpected session loss or revoked authorization; detailed detection and stop/report interfaces are LLM-124 work, not automated recovery.
+Daemon heartbeats to Railway; PostgreSQL records last heartbeat and execution health, exposed through MCP and a React health dashboard from day one. A 15-second heartbeat and three missed heartbeats/45 seconds remain proposed thresholds. Automatic startup, reconnection/reconciliation and safe interrupted-session recovery are deferred to M3 ([LLM-119](https://linear.app/ai-reference-library/issue/LLM-119)). Offline queueing is also deferred to M3 (LLM-128), separately from startup/recovery. MVP must stop and report unexpected session loss. Founder stop/revocation interrupts active execution and prevents further role triggering. If Railway connectivity is lost, let the current agent turn finish but prohibit subsequent role triggering until explicit founder authorization. Preserve available sessions and evidence. Detailed detection, expiry and stop/report interfaces must be reconciled in LLM-123/124; automatic recovery is not MVP.
 
 ### Q12 — Dashboard permissions?
 
@@ -90,7 +90,7 @@ The daemon triggers required role sessions as needed on authorized demand accord
 
 ### Q15 — How are permissions scoped?
 
-Per DT, with founder-controlled authority and advisory SUP default. PLAN records required execution prerequisites, permissions and restrictions in the Planned issue; recording requirements does not grant authority. The daemon holds on-site needs and coordinates actual runtime validation; no routine reapproval of already authorized work. For MVP, role-specific agent permissions are enforced behaviorally through each agent's supplied context/instructions, not additional local file/tool restrictions or workspace isolation. This is not a technical security boundary; monitor violations. Control-plane authentication, command authorization and permitted workflow transitions remain requirements. No agent self-escalation. Exact authority matrix and transport remain open.
+Per DT, with founder-controlled authority and advisory SUP default. PLAN records required execution prerequisites, permissions and restrictions in the Planned issue; recording requirements does not grant authority. The daemon holds on-site needs and coordinates actual runtime validation; no routine reapproval of already authorized work. For MVP, role-specific agent permissions are enforced behaviorally through each agent's supplied context/instructions, not additional local file/tool restrictions or workspace isolation. This is not a technical security boundary; monitor violations. Control-plane authentication, command authorization and permitted workflow transitions remain requirements. No agent self-escalation. Daemon access: read Linear issues/comments (no operational status/label writes); maximum feasible access within the Orchestrator Railway project, preserving founder-reserved deployment authority; Codex app-server initialize/resume/interrupt/close sessions and receive events; no direct GitHub or local project-file access. Exact credential scopes and control-plane authorization remain LLM-123 work.
 
 ### Q16 — How are identities authenticated?
 
@@ -106,7 +106,7 @@ Founder chooses target branch per issue; target changes require founder approval
 
 ### Q19 — Merge authority?
 
-Explicit founder approval for every PR merge. No pre-authorized merges. When required gates pass and work is promoted for founder approval, DEV, REV and QA sessions may be closed before the founder decides. For a required merge, explicit approval permits initialization of a new DEV session with authorized revision/target context to merge and clean up; daemon does not execute repository operations. Rejection with actionable feedback may start a new authorized attempt using previous findings and fresh correction counters. Rejection without further work holds the issue blocked pending decision. Done requires verified integration and cleanup where applicable, or satisfaction of the specified non-implementation acceptance criteria and applicable approvals. Deployment also requires founder approval.
+Explicit founder approval for every PR merge. No pre-authorized merges. When required gates pass and work is promoted for founder approval, DEV, REV and QA sessions close when promoted for founder approval, before the founder decides. For a required merge, explicit approval permits initialization of a new DEV session with authorized revision/target context to merge and clean up; daemon does not execute repository operations. Rejection with actionable feedback may start a new authorized attempt using previous findings and fresh correction counters. Rejection without further work holds the issue blocked pending decision. Done requires verified integration and cleanup where applicable, or satisfaction of the specified non-implementation acceptance criteria and applicable approvals. Deployment also requires founder approval.
 
 ### Q20 — Linear lifecycle and labels?
 
@@ -141,7 +141,7 @@ One generally configurable `correction_cycle_limit`, initially **1**, applies to
 
 ### Q22 — Who collects and analyses logs?
 
-Continuously collect operational evidence, especially Codex session activity, regardless of whether LOG is running. Capture execution time, measurable usage, review/correction events, interventions, errors and policy violations where available. LOG is triggered on demand to analyse and report. The daemon is a session orchestrator/prompt dispatcher, not a direct local-file/repository reader. Exact daemon access, event capture mechanism and feasibility remain for LLM-124/126; do not assume direct file-tail collection is permitted or supported.
+Continuously collect operational evidence, especially Codex session activity, regardless of whether LOG is running. Capture execution time, measurable usage, review/correction events, interventions, errors and policy violations where available. LOG is triggered on demand to analyse and report. The daemon is a session orchestrator/prompt dispatcher, not a direct local-file/repository reader. Subscribe to Codex app-server events and forward them to Railway/PostgreSQL. Capture activity, duration, model/reasoning and available token usage, commands, tool calls, errors, transitions and agent outputs where supported. Exclude credentials and redact secrets before transmission/persistence. Do not tail local files directly. LOG/RETRO analyze on demand; no continuous LLM logger. Verify supported event coverage; detailed schema, retention and reporting belong to LLM-126.
 
 ### Q23 — Where are logs and reports stored?
 
@@ -178,9 +178,9 @@ No separate project registration interface in MVP. Founder supplies issue identi
 
 ### Q29 — How is agent context assembled?
 
-At initialization supply role contract and common/project governance, issue description/relevant comments, issue-specific workflow, repository and target branch, founder instructions, permissions/restrictions, planned model and reasoning, and relevant evidence. Each role knows responsibilities, expected outputs and allowed recipients. Agent gathers required artifacts using authorized tools. Persist bootstrap context and session ID in PostgreSQL; ordinary resumption provides only new instructions, findings and relevant changes. Founder additions cannot silently override governance.
+At initialization supply a lightweight reference-based bootstrap prompt: role and contract location, project/repository/local working directory and target branch, Linear issue identifier, governance references, planned model/reasoning, authorized permissions, founder instructions, DT/attempt/session identifiers and relevant artifact references. The agent retrieves the issue description, comments, workflow and other referenced materials and assembles its own context. Each role knows responsibilities, expected outputs and allowed recipients. Agent gathers required artifacts using authorized tools. Persist bootstrap/context references and session correlation in PostgreSQL; ordinary resumption provides only new instructions, findings and relevant changes. Founder additions cannot silently override governance.
 
-The daemon orchestrates sessions and passes prompts; it must not directly access codebase or local-machine files or perform merge/cleanup. It holds on-site needs. Exact permitted access, context acquisition and transport, identity binding and runtime validation are explicitly deferred to LLM-124. Reference-based context delivery is a candidate, not an approved implementation.
+The daemon orchestrates sessions and passes prompts; it must not directly access codebase or local-machine files or perform merge/cleanup. It holds on-site needs. Approved access and reference-based context delivery are specified in LLM-124. Pass the working directory/configuration to Codex without inspecting repository contents. Agents retrieve their own materials; the daemon does not read or interpret them. Exact runtime checks, identity binding and protocol mappings require feasibility verification and reconciliation with LLM-123/125.
 
 ### Q30 — Who selects models?
 
@@ -207,7 +207,7 @@ Demonstrate real planning and Planned specification, founder-authorized DT initi
 
 ### Q33 — What is excluded?
 
-Concurrent DTs, worktrees/additional workspace isolation or technical local agent-permission enforcement, batches, offline command queueing (LLM-128), automatic startup/crash recovery, separate Linear identities, unauthorized cloud execution, automatic merge authorization, and dashboard features beyond health. Automated PLAN invocation is approved but its runtime remains open; independent multi-agent Planning Board and historical estimate calibration are deferred. Revisit deferred scope after MVP acceptance.
+Concurrent DTs, worktrees/additional workspace isolation or technical local agent-permission enforcement, batches, offline command queueing (LLM-128), automatic startup/crash recovery, separate Linear identities, unauthorized cloud execution, automatic merge authorization, and dashboard features beyond health. Automated PLAN invocation uses local Codex app-server; independent multi-agent Planning Board and historical estimate calibration are deferred. Revisit deferred scope after MVP acceptance.
 
 ## 3. Current workflow diagrams
 
@@ -222,16 +222,18 @@ flowchart TD
  P --> L[Linear: issues and comments]
  MCP <--> DB[(Railway PostgreSQL)]
  DB --> H[Read-only health dashboard]
- D[Local daemon: session orchestration] <-->|Outbound connection| MCP
- D --> A[Authorized role sessions]
+ D[Local daemon: session orchestration] <-->|Outbound HTTP polling| MCP
+ D --> C[Local Codex app-server]
+ C --> A[Authorized role sessions]
  A <--> L
  A <--> G[GitHub: source and PR evidence]
  A --> W[One local repository checkout]
- A -.->|Session evidence mechanism TBD| DB
+ C -->|Streamed session events| D
+ D -->|Redacted event ingestion via Railway| DB
  D -->|Heartbeat and command state| DB
 ```
 
-Linear owns specifications and operational messages. GitHub owns source/PR evidence. PostgreSQL owns commands, identities, sessions, logs and reports. The diagram does not grant the daemon repository or local-file access; exact access and telemetry transport are LLM-124/126 design work.
+Linear owns specifications and operational messages. GitHub owns source/PR evidence. PostgreSQL owns commands, identities, sessions, logs and reports. The daemon has read-only issue/comment access to Linear, no direct repository or local project-file access, and broad Orchestrator Railway project access subject to founder-reserved actions. Telemetry flows through app-server events; exact ingestion contracts remain LLM-126 work.
 
 ### 3.2 Issue-specific delivery and correction flow
 
@@ -259,7 +261,7 @@ flowchart TD
  QD -->|No repeated REV| V
  V -->|Blocking and limit exhausted| B
  V -->|PASS / PASS_WITH_NOTES| CI[Required CI evidence]
- CI -->|All required gates pass| C[Promote for approval; may close DEV, REV, QA]
+ CI -->|All required gates pass| C[Promote for approval; close DEV, REV, QA]
  CI -->|Unresolved blocking failure| B
  C --> F[In Review + Reviewed: founder merge approval]
  F -->|Approve| M[New DEV session: authorized merge and cleanup]
@@ -314,7 +316,7 @@ sequenceDiagram
  end
  Q->>D: QA pass and evidence
  Note over D,Q: Required CI and other gates must pass
- D->>D: Promote for approval; may close DEV, REV, QA
+ D->>D: Close DEV, REV, QA after agent promotes for approval
  D->>F: Request merge approval
  F->>D: Explicit approval for candidate/target
  D->>V: New DEV session: merge and cleanup
@@ -328,11 +330,11 @@ Operational handoffs occur through validated Linear comments; the diagram abstra
 
 ### 3.4 Command and reporting lifecycle
 
-Conceptual online command states: Accepted → Running → Succeeded or Failed. Offline queueing and cancellation of queued offline commands are M3 work (LLM-128), not MVP. Exact state machine is LLM-123/124 work. Operational agent states Listening, Working, Offline are proposed only.
+Conceptual online command states: Accepted → Running → Succeeded or Failed. Offline queueing and cancellation of queued offline commands are M3 work (LLM-128), not MVP. Exact state machine is LLM-123/124 work. Logical session states: Working, Idle, Closed, Failed. Unexpected failure halts the DT; connection loss permits only the current turn to finish, with no further triggering until founder authorization.
 
 ```mermaid
 flowchart LR
- S[Session execution evidence] --> T[Capture mechanism TBD]
+ S[Codex app-server events] --> T[Daemon capture and redaction]
  T --> DB[(PostgreSQL)]
  D[Daemon heartbeat] --> DB
  DB --> H[Health dashboard]
@@ -350,12 +352,12 @@ flowchart LR
 |---|---|
 | [LLM-122](https://linear.app/ai-reference-library/issue/LLM-122) | Complete: reusable role contracts and DT governance approved and published; technical details remain in their assigned downstream issues. |
 | [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123) | Railway/MCP, online command protocol and durable audit records (no offline queue), control-plane authorization, authenticated identities, persistence and approval binding. |
-| [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124) | Define daemon access precisely, including local-file restrictions, on-site prerequisites/configuration, session API, context acquisition, automated PLAN runtime, event collection, session reuse/closure, session-loss fail-stop and reporting, authorization revocation and stop interfaces, deduplication, context-based role permissions and command authorization. Automated recovery remains M3. Specify the selected minimal custom daemon with Codex app-server; verify feasibility and reconsider OpenClaw only if a material gap emerges. |
+| [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124) | Eight daemon design decisions approved; see [Daemon Design](Daemon%20Design.md). Verify installed app-server capabilities, session lifecycle and event coverage; reconcile exact HTTP/auth/identity contracts with LLM-123 and transition rules with LLM-125. No live validation or implementation authorized. Automated recovery remains M3. |
 | [LLM-125](https://linear.app/ai-reference-library/issue/LLM-125) | Formal delivery states/transitions, QA-first branch/test preparation, correction routes and counters, CI failure handling, exact revision evidence (including no repeated REV after QA corrections), founder-approved integration and cleanup, and self-managed agent operational status/label transitions. |
 | [LLM-126](https://linear.app/ai-reference-library/issue/LLM-126) | Telemetry, redaction, evidence attribution, LOG/RETRO report contracts and health UI; respect daemon access boundaries. |
 | [LLM-127](https://linear.app/ai-reference-library/issue/LLM-127) | Confirm acceptance count, requirements-to-evidence traceability and incremental implementation roadmap; founder approval before implementation. |
 
-LLM-118 original discovery and LLM-121 initial planning role definition are closed. Their approved amendments remain applicable. Heartbeat parameters, acceptance repetition count, exact control-plane authorization, daemon access and runtime/protocol implementation choices remain open as above.
+LLM-118 original discovery and LLM-121 initial planning role definition are closed. Their approved amendments remain applicable. Heartbeat parameters, acceptance repetition count, exact control-plane authorization, identity binding and installed-runtime feasibility remain open as above.
 
 ## 5. Revision record
 
@@ -378,3 +380,5 @@ LLM-118 original discovery and LLM-121 initial planning role definition are clos
 - 15 December 2026: Founder approved the final LLM-122 role contracts and DT governance after all five Planning Board findings were resolved. Approval is of design artifacts only; no implementation or live execution authorized.
 
 - 15 December 2026: LLM-124 Q1 approved a minimal custom local daemon using Codex app-server for MVP, subject to local feasibility verification. OpenClaw is not selected. Exact interfaces, access and automated PLAN runtime remain open; no implementation authorized.
+
+- 15 December 2026: LLM-124 Q2–Q8 approved daemon access boundaries (broad project-scoped Railway access, no direct local project-file/GitHub access, read-only Linear monitoring), outbound HTTP polling, reference-based bootstrap, four session states and Codex PLAN corrections, structured authenticated handoffs, app-server event telemetry, and fail-stop/revocation/connectivity-loss policy. Decisions recorded separately in Linear. See [Daemon Design](Daemon%20Design.md). Final interface consistency and local feasibility remain open.
