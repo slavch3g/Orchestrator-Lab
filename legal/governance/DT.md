@@ -8,11 +8,11 @@
 
 Deliver a planned, authorized issue against its acceptance criteria using explicitly selected roles and a predefined workflow. [PLAN](../roles/PLAN.md) specifies the issue, required roles, routing, execution prerequisites, permission requirements, models/reasoning and estimates. The owner authorizes execution and retains reserved scope, merge and deployment decisions. Do not request redundant approval for routine work already authorized. Planned is specification readiness, not authorization or proof that dependencies are complete.
 
-Use deterministic orchestration, not a mandatory supervisory LLM. Trigger roles only as needed for the issue's workflow; do not assume a mandatory DEV or integration stage for non-implementation work. SUP is optional exception support. DEV implements; REV independently reviews; QA independently challenges and verifies outcomes. The project profile defines mandatory stages and verification gates. LOG and RETRO are on demand, outside standard delivery. PLAN may participate as a bounded specification-correction role where the workflow allows, without becoming an implementation agent.
+Use deterministic orchestration, not a mandatory supervisory LLM. Trigger roles only as needed for the issue's workflow; do not assume a mandatory DEV or integration stage for non-implementation work. SUP is optional exception support. DEV implements; REV independently reviews; QA independently challenges and verifies outcomes. The project profile defines mandatory stages and verification gates. For a QA-first development flow, the project assigns repository preparation to an authorized agent before tracked test writes; where assigned to QA, QA prepares the issue branch from the approved target and hands off the branch, baseline/test revision, tests and readiness findings to DEV. LOG and RETRO are on demand, outside standard delivery. PLAN may participate as a bounded specification-correction role where the workflow allows, without becoming an implementation agent.
 
 ## 2. Initialization contract
 
-Before starting, the authorized execution mechanism validates issue identity, Planned readiness, dependencies, approved scope, authorization, workflow version, execution prerequisites, role assignments, execution configuration and applicable project constraints. No work outside the authorized issue. On-site configuration and checks belong to the execution mechanism, with required operations delegated to authorized agents where direct access is prohibited.
+Before starting, the authorized execution mechanism checks issue identity, recorded Planned readiness, dependencies, authorization, workflow version, execution prerequisites, role assignments, execution configuration and applicable project constraints. PLAN assesses specification quality and subsequent amendments. The orchestrator routes authenticated outcomes and context; it does not substantively judge agent work. No work outside the authorized issue. On-site configuration and checks belong to the execution mechanism, with required operations delegated to authorized agents where direct access is prohibited.
 
 Each first role invocation receives its role contract, common/project governance, issue specification and relevant comments, workflow diagram and permitted recipients, repository and approved target branch (where applicable), planned model/reasoning, permissions, and relevant evidence. Use versioned references and retrieve only through authorized mechanisms; verify source availability. Do not substitute unsupported models or assume permissions from a comment. A resumed session receives new instructions, findings and relevant context changes rather than an unnecessary repetition of all initial context.
 
@@ -28,7 +28,7 @@ Permissions are explicitly assigned, issue-scoped and revocable under owner auth
 | PLAN | Refine within scope; maintain planning records | No | Specify expectations, not implementation | Assess readiness | No |
 | DEV | Raise ambiguity; do not change approved scope or acceptance to bypass gates | Write within assignment | Write own implementation tests; respect independent QA tests | Supply evidence | Merge and clean up only with explicit authorization |
 | REV | Read | Read only | Read/run only | Technical review and addressed findings | No |
-| QA | Challenge readiness, propose corrections | Read only | Write own assigned tests if authorized; run tests | Independent functional verification | No |
+| QA | Challenge readiness, propose corrections | Read only; prepare issue branch where assigned | Write own assigned tests if authorized; run tests | Independent functional verification and branch/test handoff | No |
 | SUP | Advisory exception analysis | No by default | No by default | Inspect evidence within permission | No independent authorization |
 | LOG | Read | Read only if permitted and necessary | Read evidence | Persist reports; publish only on explicit authorization | No |
 | RETRO | Read | Read only if permitted and necessary | Read evidence | Persist reports and recommend changes | No |
@@ -49,7 +49,7 @@ Findings: <blocking/advisory findings and evidence links>
 Requested action: <bounded correction>
 ```
 
-The orchestrator validates the author/session identity, assigned role, issue/attempt, expected current step, permitted recipient, outcome and relevant revision before accepting a transition. A free-text comment, label or apparent sender name alone cannot authorize an action. Invalid, stale or duplicate handoffs must not start another agent or reset counters. Persist correlation and accepted transition state; exact schema, authentication and idempotency mechanisms are project execution-design decisions.
+The orchestrator checks the author/session identity, assigned role, issue/attempt, expected current step, permitted recipient, outcome and relevant revision before accepting a transition. This is a routing and authorization check, not an assessment of the substance or quality of another agent's work. A free-text comment, label or apparent sender name alone cannot authorize an action. Invalid, stale or duplicate handoffs must not start another agent or reset counters. Persist correlation and accepted transition state; exact schema, authentication and idempotency mechanisms are project execution-design decisions.
 
 Delivery agents post evidence and addressed outcomes, not arbitrary instructions to other roles. Detailed technical findings belong in the designated review artifact; link them from the issue handoff. No claim of independent verification without evidence.
 
@@ -60,10 +60,11 @@ This example illustrates a software implementation workflow. Required roles, gat
 ```mermaid
 flowchart TD
  A[Authorized Planned issue] --> S[Select required role flow]
- S -->|Development workflow with readiness stage| Q[QA: readiness and tests]
+ S -->|Development workflow with readiness stage| Q[QA: readiness, assigned branch preparation and tests]
  S -->|Other authorized workflow| N[Invoke needed roles]
  Q -->|Blocking; allowance remains| P[PLAN: refine specification]
- P -->|PLAN to QA: revised specification| Q
+ P -->|PLAN to QA: in-scope refinement within thresholds| Q
+ P -->|PLAN: approval required| F2[Pause for owner decision]
  Q -->|Blocking; allowance exhausted| B[Blocked: owner decision]
  Q -->|QA to DEV: ready / advisory| D[DEV: implement]
  Q -->|No implementation needed| N
@@ -95,6 +96,8 @@ The example shows the direct QA correction return; projects requiring re-review 
 
 Use the project's common correction-cycle limit with a separate counter for each applicable requesting-role → correcting-role cycle per authorized attempt. One cycle consists of one requested correction and one follow-up assessment. Revisiting a step, resuming a session or running another verification must not reset its counter. A reviewer may always report remaining findings, but cannot request further automatic correction once its cycle is exhausted. Advisory findings do not block unless applicable criteria require it. If blocking findings remain, halt automatic corrections, record evidence, apply the approved blocked state and escalate to the owner. Scope or authorization problems may require immediate escalation before a correction cycle is consumed.
 
+During authorized specification correction, PLAN assesses the revised specification, workflow, prerequisites and permission requirements and re-estimates time and XYZ against the originally authorized baseline. Apply the approval and maximum-weight decomposition rules in PLAN.md and the project profile. Route PLAN's approved-scope refinement back to the requesting role; route approval-required outcomes to the owner and pause further delivery. A deterministic orchestrator must not judge the substantive result itself. The correction limit still applies.
+
 Verification evidence applies to the actual candidate revision and specification inspected. Changes may invalidate affected evidence; apply the project's explicit re-review policy and reverify required gates before requesting owner approval. If the workflow permits no repeated REV after QA-driven corrections, preserve the actual reviewed and final candidate revisions separately and disclose the residual risk. Never imply that unreviewed changes were independently reviewed. A pass cannot be inferred from an exhausted retry counter. Reassessment without a new correction request does not consume another correction cycle.
 
 When required gates pass and the work is promoted for owner approval, apply the project's session closure policy. For integration, obtain explicit owner authorization bound to the exact candidate and target. Trigger the authorized DEV integration session to merge and clean up. Recheck that the approved candidate and target are still valid; stop rather than integrate a different revision. Verify merge and required cleanup evidence before completion. If the owner rejects with feedback, only start a new authorized attempt with the feedback and relevant prior evidence; fresh counters belong to that new attempt. If rejected without further work, retain the blocked state. A failed cleanup must not cause another merge.
@@ -107,4 +110,4 @@ The work is complete only when project-specific acceptance criteria and applicab
 
 ## 7. Project specialization
 
-Retrieve the current project profile before execution. For Orchestrator, the living design defines QA-first development, on-demand role invocation, the common correction limit, no automatic repeat REV after QA corrections, session closure on promotion for founder approval, authorized DEV integration, context-based role restrictions, one checkout and other MVP boundaries. It also distinguishes open technical details from approved requirements. Do not copy project-specific settings into this reusable contract. Exact runtime schemas, access and transition guards belong to downstream design, not these role instructions.
+Retrieve the current project profile before execution. For Orchestrator, the living design defines mandatory QA-first development (QA selected by PLAN for other issues as needed), QA branch preparation, on-demand role invocation, estimate-based approval and decomposition, the common correction limit, no automatic repeat REV after QA corrections, session closure on promotion for founder approval, authorized DEV integration, context-based role restrictions, one checkout and other MVP boundaries. It also distinguishes open technical details from approved requirements. Do not copy project-specific settings into this reusable contract. Exact runtime schemas, access and transition guards belong to downstream design, not these role instructions.

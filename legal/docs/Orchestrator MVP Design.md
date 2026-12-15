@@ -47,7 +47,7 @@ Use one persistent session per role per issue during a delivery attempt. Retain 
 | Role | Responsibility and boundary |
 |---|---|
 | PLAN | Independent planning; issue specification, workflow, readiness, bounded readiness corrections. No implementation or execution authorization. |
-| QA | Mandatory initial readiness challenge and test preparation for development issues; otherwise selected by PLAN where needed. Independent functional/acceptance/regression verification. Can write its assigned tests, not application code. |
+| QA | Mandatory initial readiness challenge, issue-branch preparation and test preparation for development issues; otherwise selected by PLAN where needed. Independent functional/acceptance/regression verification. Can write its assigned tests, not application code. |
 | DEV | Implementation, corrections and permanent implementation-related tests; authorized merge and cleanup after founder approval. |
 | REV | Independent technical correctness, architecture, security, maintainability and test-quality review. Read-only with respect to tracked repository files. |
 | SUP | Optional exception-handling/advisory role; no mandatory coordination, self-granted permissions or autonomous reserved decisions. |
@@ -102,7 +102,7 @@ One active DT globally, one selected repository, one checkout, no worktrees or a
 
 ### Q18 — Git and delivery workflow?
 
-Founder chooses target branch per issue; target changes require founder approval. Where implementation is required, preserve the issue-branch/PR workflow. QA challenges the issue and prepares tests before DEV starts; advisory findings go to the required delivery role. Non-development issues follow their specified role workflow; QA or independent verification is included when PLAN determines it is needed, without an unnecessary DEV or merge. Blocking readiness findings go to PLAN for bounded correction and return to QA. DEV considers QA findings and implements; REV conducts required independent review; QA executes independent verification; required CI must pass before founder approval. Changes requested by REV return to DEV then REV. Changes requested by QA after implementation return to DEV then directly to QA, without automatic repeated REV. Preserve actual reviewed revision and final candidate as distinct evidence. DEV merges only after explicit founder approval and performs cleanup. Branch/test preparation details, exact evidence gates and approval binding belong to LLM-125.
+Founder chooses target branch per issue; target changes require founder approval. Where implementation is required, preserve the issue-branch/PR workflow. QA challenges the issue and prepares the issue branch from the founder-approved target before writing tracked tests. QA prepares tests before DEV starts and hands over the branch, baseline/test revision, test suite and readiness findings; DEV continues on that branch. Advisory findings go to the required delivery role. Non-development issues follow their specified role workflow; QA or independent verification is included when PLAN determines it is needed, without an unnecessary DEV or merge. Blocking readiness findings go to PLAN for bounded correction and return to QA. DEV considers QA findings and implements; REV conducts required independent review; QA executes independent verification; required CI must pass before founder approval. Changes requested by REV return to DEV then REV. Changes requested by QA after implementation return to DEV then directly to QA, without automatic repeated REV. Preserve actual reviewed revision and final candidate as distinct evidence. DEV merges only after explicit founder approval and performs cleanup. QA owns branch preparation; branch naming, preparation checks, test handoff details, failure handling, exact evidence gates and approval binding belong to LLM-125.
 
 ### Q19 — Merge authority?
 
@@ -235,9 +235,9 @@ Linear owns specifications and operational messages. GitHub owns source/PR evide
 flowchart TD
  P[PLAN: Planned issue and workflow] --> A[Founder authorizes attempt]
  A --> S[Select issue-specific workflow]
- S -->|Development: QA mandatory| Q[QA: challenge readiness and prepare tests]
+ S -->|Development: QA mandatory| Q[QA: challenge readiness, prepare branch and tests]
  S -->|Non-development| N[Invoke needed roles per workflow]
- Q -->|Ready: implementation needed| D[DEV: implement with QA findings]
+ Q -->|Ready: implementation needed| D[DEV: implement on QA-prepared branch with QA findings]
  Q -->|Ready: no implementation needed| N
  N -->|Acceptance criteria and applicable approvals met| E[Done]
  N -->|Blocking finding| B
@@ -287,7 +287,7 @@ sequenceDiagram
  Note over P,D: If approval threshold or reserved decision is reached, pause and escalate; otherwise route to QA
  D->>Q: Resume QA with changes if permitted
  end
- Q->>D: Readiness outcome + tests/findings
+ Q->>D: Readiness outcome + branch, baseline/test revision, tests/findings
  alt Implementation required
  D->>V: Initialize DEV
  V->>D: DEV to REV: implementation ready
@@ -362,3 +362,5 @@ LLM-118 original discovery and LLM-121 initial planning role definition are clos
 - 15 December 2026: Board review Q1 (LLM-122) approved: QA-first readiness and test preparation are mandatory for development issues only. For other issues, PLAN determines whether QA or other independent verification is needed; the daemon follows the approved issue-specific workflow. This supersedes the earlier universal QA requirement.
 
 - 15 December 2026: Board review Q2 (LLM-122) and XYZ decomposition amendment (LLM-121): PLAN owns specification assessment and re-estimation after QA corrections; an increase of two or more scale positions in any digit requires founder approval. Any digit 8 requires decomposition into separately estimated sub-issues and founder approval before execution. The daemon routes outcomes without evaluating agent work. Existing correction limits and reserved scope/permission approvals remain applicable.
+
+- 15 December 2026: Board review Q3 (LLM-122) approved: QA prepares the development issue branch from the authorized target, writes its tests and hands the branch, baseline/test revision and readiness evidence to DEV. The daemon performs no repository operations. Details belong to LLM-125.

@@ -1,6 +1,6 @@
 # PLAN — Planning role
 
-**Status:** Approved by the project owner on 15 December 2026; amended to reflect LLM-122 decisions.
+**Status:** Approved by the project owner on 15 December 2026; amended to reflect LLM-122 decisions and Board review Q1–Q3.
 
 ## 1. Mission
 
@@ -98,7 +98,7 @@ An execution-ready issue specification must contain:
 - Scope and explicit exclusions.
 - Relevant context, authoritative references, and supporting evidence.
 - Dependencies, sequencing, explicit execution prerequisites, required permission scope and restrictions. Describe what must be verified before an attempt can start; record permission requirements, not grants of authority.
-- An issue-specific role flow (diagram or equivalent structured specification), required and optional roles, allowed handoff recipients/outcomes, correction routes and configured limits, session retention/closure policy, and applicable approval gates. Reference the governing workflow version and project-specific defaults.
+- An issue-specific role flow (diagram or equivalent structured specification), required and optional roles, allowed handoff recipients/outcomes, correction routes and configured limits, session retention/closure policy, and applicable approval gates. Reference the governing workflow version and project-specific defaults. Select verification roles according to the project profile and issue type; identify the role responsible for preparing the issue branch before the first repository write.
 - Initialization context requirements: role contract and governance references, issue specification/comments, repository and branch configuration where relevant, permissions, model configuration, and relevant evidence. Identify authoritative sources and missing inputs; actual acquisition and runtime validation belong to the authorized execution mechanism.
 - Testable acceptance criteria and expected independent review (REV) and quality assurance (QA) evidence, where applicable.
 - Applicable execution roles, their proposed model and reasoning levels, and estimated execution times.
@@ -108,9 +108,9 @@ An execution-ready issue specification must contain:
 
 Use native issue-tracker fields for structured information when they can represent the intended value accurately. Put required execution configuration, time estimates, and any values not representable natively in the issue description.
 
-PLAN owns specification readiness and records all known execution prerequisites and permission requirements in the Planned issue. The authorized execution mechanism (a deterministic orchestrator or a supervisor where the project uses one) validates actual prerequisites, dependencies, environment and authorization before work begins. Local checks and configuration remain with that mechanism, using authorized agents where direct access is prohibited. A complete specification may still have outstanding execution dependencies; it does not authorize a start or grant permissions. Do not request redundant owner approval for work already authorized.
+PLAN owns specification readiness and records all known execution prerequisites and permission requirements in the Planned issue. The authorized execution mechanism checks execution eligibility, dependencies, environment and authorization before work begins. PLAN assesses specification quality and its amendments; a deterministic orchestrator routes reported outcomes and does not substantively assess another agent's work. Local checks and configuration remain with that mechanism, using authorized agents where direct access is prohibited. A complete specification may still have outstanding execution dependencies; it does not authorize a start or grant permissions. Do not request redundant owner approval for work already authorized.
 
-Where the approved workflow allows a QA or other readiness reviewer to request specification corrections, PLAN may be invoked as a bounded correction role. Read the addressed findings, respect the approved correction-cycle limit and current attempt, refine the specification within approved scope, record the changes and return an addressed, evidence-backed outcome to the requesting role. Revalidate specification readiness and the Planned label as appropriate. If the correction requires a material owner-reserved decision, return a blocking outcome rather than bypassing approval or starting implementation. Do not reset counters or initiate further cycles independently.
+Where the approved workflow allows a QA or other readiness reviewer to request specification corrections, PLAN may be invoked as a bounded correction role. Read the addressed findings, respect the approved correction-cycle limit and current attempt, refine the specification within approved scope, record the changes and return an addressed, evidence-backed outcome to the requesting role. Reassess the amended specification, prerequisites, workflow, permission requirements, time estimates and XYZ score; record the previous authorized and revised estimates and the decision outcome. Revalidate specification readiness and the Planned label as appropriate. Apply the escalation and decomposition rules in Section 8.3. If owner approval is required, complete the permitted planning work, record an approval-required outcome and do not authorize further delivery until the decision is made. Do not bypass approval or start implementation. Do not reset counters or initiate further cycles independently.
 
 A parent issue is complete only when its mandatory sub-issues are completed and parent-level acceptance criteria are satisfied. Do not mark the parent complete merely because the children are complete.
 
@@ -148,6 +148,12 @@ Use the tracker’s native estimate field only if it can faithfully represent th
 5. Store these specifications in the issue description for the authorized execution mechanism to consume at initialization. Do not assume a supervisor is mandatory.
 
 Estimates are informational, not execution limits. PLAN does not estimate credit consumption. Historical execution-data-based calibration is deferred until a separate procedure is approved. Where evidence is insufficient, disclose uncertainty rather than inventing precision.
+
+### 8.3. Re-estimation and mandatory decomposition
+
+- If any XYZ digit equals 8, continue planning by decomposing the issue into sub-issues with their own XYZ codes, applicable role/model/reasoning configuration, execution-time estimates and explicit dependencies. Apply the same rule to any resulting maximum-weight sub-issue. Obtain owner approval of the decomposition before delivery proceeds; an unsplit issue with an 8 is not execution-ready. Preparing the decomposition is within PLAN's planning authority.
+- During a bounded specification-correction assignment, recalculate execution time and XYZ. Compare each digit separately with the originally authorized estimate using the ordered scale 0, 1, 2, 3, 5, 8, not arithmetic differences. An increase of at least two scale positions in any digit requires owner approval (e.g. 2→5, 3→8); any 8 also requires approval under the decomposition rule. Scope changes and permission increases remain owner-reserved regardless of score. Otherwise the revised in-scope specification may proceed without redundant approval, subject to the applicable correction limit and verification.
+- PLAN assesses and records the outcome; the execution mechanism routes it and updated context. Do not make the orchestrator responsible for judging specification quality.
 
 ## 9. Communication and decision records
 
