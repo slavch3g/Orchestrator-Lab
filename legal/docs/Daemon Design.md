@@ -49,7 +49,7 @@ These are proposed adapter mappings, not additional founder decisions or tested 
 
 ## 5. Handoff and telemetry
 
-Structured Linear comments: sender/recipient role, DT/attempt/session IDs, outcome, requested action, evidence references; correlate with issue and actual assignment. Authenticated identity binding must not rely solely on text claiming a role or session. Deduplicate accepted handoffs and do not replay uncertain operations. Agents decide outcomes, apply approved labels before handoff and relinquish lifecycle ownership while idle. LLM-123 defines the authentication model and candidate handoff registration contract; LLM-125 finalizes outcome and transition semantics. Verify actual session credential binding in M2.
+Structured Linear comments: sender/recipient role, DT/attempt/session IDs, outcome, requested action, evidence references; correlate with issue and actual assignment. Authenticated identity binding must not rely solely on text claiming a role or session. Deduplicate accepted handoffs and do not replay uncertain operations. Agents decide outcomes, apply approved labels before handoff and relinquish lifecycle ownership while idle. LLM-123 defines the authentication model. LLM-125 approves the active agent posting a structured Linear comment then registering its actual ID/content hash using its session credential. Route only matching authenticated, permitted, nonduplicate handoffs. See [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md). Verify actual session credential binding in M2.
 
 Receive app-server events and forward sanitized activity/duration, model/reasoning, available token usage, command/tool calls/errors, transitions and agent outputs to Railway/PostgreSQL. Exclude secrets before transmission/persistence. LOG/RETRO analyze on demand. No direct file tailing or extra continuous LLM logger. LLM-126 defines correlation, event taxonomy, coverage/retention, redaction and reporting.
 
@@ -69,7 +69,7 @@ No automatic restart, recovery or replay. A lost connection may prevent immediat
 ## 7. Remaining validation and dependencies
 
 - LLM-123: approved HTTP/auth, command states/expiry, service layout, core persistence and candidate approval/identity binding. See [Control Plane Design](Control%20Plane%20Design.md); implementation validation remains.
-- LLM-125: addressed outcome transitions, sequential handoff, self-managed status/label semantics.
+- LLM-125: approved addressed outcomes, authenticated registration, sequential handoff, self-managed status/label semantics; see [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md).
 - LLM-126: telemetry redaction, event coverage, retention and reports.
 - Feasibility: verify installed app-server initialization, persistent independent threads, model/reasoning support, agent artifact access, event fields/coverage, interruption/close behavior and safe handling of uncertain RPC effects. No live trial conducted.
 - LLM-127: incorporate positive/negative acceptance tests and incremental build sequencing. Automatic restart/reconciliation remains LLM-119; offline queue LLM-128.

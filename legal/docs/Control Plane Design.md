@@ -52,13 +52,13 @@ Illustrative versioned routes; concrete serialization, errors, transport securit
 | POST /v1/commands/{id}/result | daemon | state/result transition, error and evidence; validate ownership |
 | POST /v1/sessions | daemon | register assigned role/thread/attempt identity and lifecycle |
 | PATCH /v1/sessions/{id} | daemon | report session state; no Linear status edits |
-| POST /v1/handoffs | active session | candidate registration of authenticated addressed outcome and Linear comment ID/payload hash |
+| POST /v1/handoffs | active session | register authenticated addressed outcome and Linear comment ID/content hash (approved LLM-125 binding) |
 | POST /v1/events | daemon | ingest sanitized correlated events; deduplicate event IDs |
 | POST /v1/reports | authorized LOG/RETRO | persist versioned report and evidence |
 | GET /v1/evidence | authorized role | scoped evidence retrieval for assigned reporting task |
 | GET /v1/health | authenticated read-only dashboard | health snapshot, timestamp, stale indicator; no command or mutation capability |
 
-Session-authenticated calls remain scoped to assigned work. A proposed authenticated handoff record binds the Linear comment's immutable ID and content digest to the actual active session; the daemon still monitors Linear and routes the matching comment only after checking the binding. No role prefix or self-declared ID alone suffices. Registering a result does not authorize the server to judge its technical merit or change Linear status. LLM-125 completes exact message/transition mechanics. Endpoints are not tested or deployed.
+Session-authenticated calls remain scoped to assigned work. The approved authenticated handoff contract (LLM-125) requires the active agent to post its structured Linear comment, then register its actual comment ID and content hash with Railway using its session credential. The daemon monitors Linear and routes only a matching registered comment, after checking assignment, authorization, permitted workflow and deduplication. No role prefix or self-declared ID alone suffices. Registering a result does not authorize the server to judge its technical merit or change Linear status. See [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md) for the approved mechanics. Concrete hashing/serialization and endpoint behavior remain implementation-validation work; endpoints are not tested or deployed.
 
 ## 4. Authentication and authority
 
@@ -127,7 +127,7 @@ Relationship: DT 1:N attempts; attempt 1:N sessions/commands/approvals/events; d
 
 ## 8. Validation and unresolved technical details
 
-- LLM-125: precise authenticated handoff correlation and allowed transitions, correction counters, owner merge approval and evidence gate.
+- LLM-125: approved authenticated comment-ID/content-hash binding and delivery transitions/evidence gates; see [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md). Implementation verification remains.
 - LLM-126: detailed event/report schemas, redaction/retention, health UI.
 - LLM-127: demonstrate positive/negative authorization, expired/duplicate commands, stop/connection loss, explicit resume, evidence and reports.
 - M2 PLAN: specify API schemas, migrations, auth provisioning, tests and installed app-server capability verification. Verify OAuth integration and runtime credential delivery; no direct deployment or access changes performed. Candidate route names, columns and transaction mechanics are proposals for implementation, not separate founder-approved design decisions.

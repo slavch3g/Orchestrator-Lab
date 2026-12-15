@@ -104,7 +104,7 @@ An execution-ready issue specification must contain:
 - Applicable execution roles, their proposed model and reasoning levels, and estimated execution times.
 - Total estimated execution time and the XYZ story point score.
 - Material unresolved decisions or blockers; resolve specification blockers before marking the issue planned.
-- Any required execution parameters, including target branch if already approved, or an explicit indication that the responsible authority must select it before execution.
+- Any required execution parameters, including the target branch. Where the project requires an explicit approved target in every applicable Planned issue (as Orchestrator does), obtain the responsible authority's selection and record the actual target before applying Planned. Never assume a default target; changes require the applicable owner's approval. For other projects follow their approved readiness policy.
 
 Use native issue-tracker fields for structured information when they can represent the intended value accurately. Put required execution configuration, time estimates, and any values not representable natively in the issue description.
 
