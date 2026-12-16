@@ -11,14 +11,24 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m s0_client
 Imports and the CLI never launch a process. Tests use an offline recording RPC
 and separately controlled history. The prepared `s0-contract` job uses no live
 services or credentials; its definition is not permission to push or execute CI.
-The original QA null-setting assertions predate the founder waiver and require
-QA-owned reconciliation; do not skip them or call this candidate green.
+QA-owned null-setting assertions have been reconciled with the founder waiver;
+run the complete independent and DEV suites without skips. Offline success does
+not establish a live pass.
 
 `s0_contract` is the production guard, assessor and recursive capture boundary.
 Both the stdio adapter and its observer use these same paths. Request values,
 thread configuration and unavailable per-turn execution values remain separate.
 Unknown model, effort or usage stays unknown. Mismatches, false provenance,
 missing explicit requests, unresolved reroutes and lifecycle gaps still hold.
+Under the LLM-141-only B2/P2 founder waiver, reported token usage and turn duration
+may be omitted from observer output, including values supplied by the runtime.
+This is a collection gap: missing values are never zero, and thread totals do
+not establish per-turn usage. Existing instrumentation remains in place.
+Native error notifications retain their source, explicit correlation and retry
+information through the shared sanitization boundary. Terminal and independent
+history errors also hold assessment. A retry notification proves no recovery;
+later interruption, settlement or release cannot erase an error. Explicit stop
+and release remain available after a hold, but no new activation is permitted.
 The observer's strongest layer is app-server protocol evidence, never backend
 inference attestation. Silent substitution can remain undetected under the waiver.
 

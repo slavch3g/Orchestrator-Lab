@@ -21,6 +21,10 @@ class EvidenceError(ValueError):
     """A bounded diagnostic containing no input data."""
 
 
+class EvidenceSinkError(OSError):
+    """Sanitized capture failed; callers must not retry the sink."""
+
+
 def require(condition, reason):
     if not condition:
         raise EvidenceError(reason)
@@ -102,7 +106,7 @@ def capture_event(event, sink):
     try:
         sink(safe)
     except Exception:
-        raise OSError("sanitized evidence sink failed") from None
+        raise EvidenceSinkError("sanitized evidence sink failed") from None
 
 
 def _settings(row):
@@ -198,6 +202,7 @@ def assess_run(record, read_history):
         for index, pair in enumerate(expected):
             req = dispatch[index]
             row = after[pair]
+            require(row.get("error") is None, "independent history error")
             require(row.get("started") is True and row.get("assignment") in (None, req["assignment"]), "history start")
             observed = _settings(row)
             observations.append({"thread": pair[0], "turn": pair[1], "source": "history", **observed})
@@ -222,6 +227,7 @@ def assess_run(record, read_history):
             observed = _settings(seq["started"]["payload"])
             observations.append({"thread": pair[0], "turn": pair[1], "source": "event", **observed})
             terminal = seq["terminal"]["payload"]["state"]
+            require(seq["terminal"]["payload"].get("error") is None, "terminal error")
             require(row["terminal"] == terminal and seq["terminal"]["source"] == "runtime", "terminal conflict")
             require(seq["idle"]["payload"].get("active_turn", "missing") is None, "false idle")
             require(seq["idle"]["source"] == "runtime", "idle origin")

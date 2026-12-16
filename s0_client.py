@@ -16,7 +16,7 @@ import time
 from uuid import uuid4
 
 from s0_contract import (CORE_OPERATIONS, FIXTURE_BLOB, MODEL, ROLE_PAIRS,
-                         EvidenceError, assess_run, capture_event, guarded_start,
+                         EvidenceError, EvidenceSinkError, assess_run, capture_event, guarded_start,
                          paged, require)
 
 NATIVE_REQUIRED = CORE_OPERATIONS | {"thread/unsubscribe", "thread/turns/list", "account/rateLimits/read"}
@@ -106,6 +106,9 @@ class StdioRPC:
                     require("error" not in frame and "result" in frame, "RPC rejected; hold")
                     return frame["result"]
                 self.handler(frame)
+        except EvidenceSinkError:
+            self.held = True
+            raise
         except Exception:
             self.held = True
             self.emit({"type": "error", "method": method, "message": "RPC failed; no retry"})
@@ -115,6 +118,9 @@ class StdioRPC:
         require(self.authority is not None and not self.held, "no active trial")
         try:
             self.handler(self.receive(timeout))
+        except EvidenceSinkError:
+            self.held = True
+            raise
         except Exception:
             self.held = True
             self.emit({"type": "error", "message": "notification processing failed; hold"})
@@ -163,16 +169,22 @@ def metadata(rpc, protocol):
 
 class History:
     """Independent RPC history, not generated from the dispatch callback."""
-    def __init__(self, rpc):
+    def __init__(self, rpc, sink=None):
         self.rpc, self.snapshots = rpc, {}
+        self.sink = sink or (lambda value: None)
 
     def page(self, thread, cursor):
         result = self.rpc.call("thread/turns/list", {"threadId": thread, "cursor": cursor,
                                                    "limit": 100, "sortDirection": "asc", "itemsView": "notLoaded"})
-        return {"turns": [{"thread": thread, "turn": row["id"], "assignment": None,
-                           "started": row.get("startedAt") is not None, "terminal": row["status"],
-                           "model": None, "effort": None}
-                          for row in result["data"]], "next_cursor": result.get("nextCursor")}
+        rows = []
+        for row in result["data"]:
+            normalized = {"thread": thread, "turn": row["id"], "assignment": None,
+                          "started": row.get("startedAt") is not None, "terminal": row["status"],
+                          "model": None, "effort": None, "source": "runtime_history",
+                          "error": row.get("error"), "willRetry": row.get("willRetry")}
+            capture_event(normalized, rows.append)
+            capture_event(normalized, self.sink)
+        return {"turns": rows, "next_cursor": result.get("nextCursor")}
 
     def snapshot(self, phase, thread):
         pages = {}
@@ -238,7 +250,7 @@ class ProbeClient:
         self.rpc, self.protocol, self.facts = rpc, protocol, facts
         self.references, self.cwd, self.context = deepcopy(references), str(cwd), deepcopy(context)
         self.sink = sink or (lambda value: None)
-        self.history, self.wait = History(rpc), WaitAction()
+        self.history, self.wait = History(rpc, self.sink), WaitAction()
         self.thread, self.active, self.assignment, self.last_turn = None, None, None, None
         self.ownership, self.pending, self.halted = True, None, False
         self.record = {"trial_threads": [], "events": [], "dispatch": [], "inputs": [], "reads": [],
@@ -248,18 +260,32 @@ class ProbeClient:
         self._creating = False
         self.rpc.handler = self.observe
 
-    def emit(self, kind, payload, *, source="client", turn=None, assignment=None):
+    def emit(self, kind, payload, *, source="client", turn=None, assignment=None, correlation=None):
         event = {**self.context, "id": str(uuid4()), "occurred_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                  "source": source, "severity": "Info", "type": kind,
                  "category": "Session" if kind in ("idle", "closed", "released") else "Execution",
                  "issue": "LLM-141", "workflow": "s0.1", "role": "QA", "thread": self.thread,
                  "turn": turn or self.active or self.last_turn, "assignment": assignment or self.assignment, "payload": payload}
+        if correlation is not None:
+            event.update(correlation)
         capture_event(event, self.record["events"].append)
         capture_event(event, self.sink)
         return event
 
-    def _live(self):
-        require(self.ownership and not self.halted, "probe ownership ended or held")
+    def _live(self, *, settlement=False):
+        require(self.ownership and (settlement or not self.halted), "probe ownership ended or held")
+
+    def native_error(self, method, params, turn):
+        # Preserve native correlation, including missing/foreign IDs. Never fill
+        # an error's identity from whichever turn happens to be active now.
+        thread = params.get("threadId")
+        matches = [r for r in self.record["dispatch"]
+                   if r["thread"] == thread and r.get("turn") == turn and turn]
+        assignment = matches[0]["assignment"] if len(matches) == 1 else "unassigned"
+        self.halted = True
+        self.emit("error", {"native_source": method, "error": params.get("error"),
+                            "willRetry": params.get("willRetry")}, source="runtime",
+                  correlation={"thread": thread, "turn": turn, "assignment": assignment})
 
     def configured(self, value):
         # A thread configuration observation stays separate from execution
@@ -326,6 +352,9 @@ class ProbeClient:
             request_record["turn"] = turn
         try:
             require(guarded_start(self.facts, lambda c: model_page(self.rpc, c), ROLE_PAIRS, req, dispatch), "guard refused")
+        except EvidenceSinkError:
+            self.halted = True
+            raise
         except Exception:
             self.halted = True
             self.emit("error", {"message": "activation failed; no retry"})
@@ -335,6 +364,9 @@ class ProbeClient:
         """Map only installed shapes. Unknown events remain sanitized diagnostics."""
         try:
             self._observe(frame)
+        except EvidenceSinkError:
+            self.halted = True
+            raise
         except Exception:
             self.halted = True
             self.emit("error", {"message": "observation conflict; hold"})
@@ -344,6 +376,11 @@ class ProbeClient:
         method, p = frame.get("method"), frame.get("params", {})
         capture_event({"type": "delivery", "method": method, "thread": p.get("threadId"),
                        "turn": p.get("turnId")}, self.sink)
+        if method == "error":
+            self.native_error(method, p, p.get("turnId"))
+            return
+        if method == "turn/completed" and p.get("turn", {}).get("error") is not None:
+            self.native_error(method, {**p, "error": p["turn"]["error"]}, p["turn"].get("id"))
         if method == "thread/started" and self._creating:
             self.thread = p["thread"]["id"]
             return
@@ -361,7 +398,7 @@ class ProbeClient:
         # Idle frames for successive turns have identical wire payloads. Scope
         # their delivery identity to the observed turn, never to the thread alone.
         native_turn = p.get("turnId") or p.get("turn", {}).get("id") or self.active or self.last_turn
-        key = (native_turn, json.dumps(frame, sort_keys=True))
+        key = (native_turn, sha256(json.dumps(frame, sort_keys=True).encode()).hexdigest())
         if "id" not in frame and key in self._seen_notifications:
             # Preserve the second delivery in the capture sink; count its same evidence once.
             return
@@ -386,7 +423,7 @@ class ProbeClient:
             self.emit("started", {"model": None, "effort": None, "settings_source": "runtime"}, source="runtime")
         elif method == "turn/completed":
             require(p["turn"]["id"] == self.active, "terminal turn mismatch")
-            self.emit("terminal", {"state": p["turn"]["status"]}, source="runtime")
+            self.emit("terminal", {"state": p["turn"]["status"], "error": p["turn"].get("error")}, source="runtime")
             self.last_turn, self.active = self.active, None
         elif method == "thread/status/changed" and p["status"]["type"] == "idle":
             require(self.active is None, "premature idle")
@@ -425,14 +462,14 @@ class ProbeClient:
             raise EvidenceError("unapproved server request")
 
     def interrupt(self):
-        self._live()
+        self._live(settlement=True)
         require(self.active and self.wait.request and not self.wait.settled, "no active waiting turn")
         self.emit("interrupt_request", {"active": True})
         self.rpc.call("turn/interrupt", {"threadId": self.thread, "turnId": self.active})
         # Ack alone does not clear active, settle the tool, or end ownership.
 
     def release(self):
-        self._live()
+        self._live(settlement=True)
         require(self.active is None and self.wait.settled, "unsettled probe")
         events = self.record["events"]
         require(events and events[-1]["type"] == "idle" and any(
