@@ -2,6 +2,8 @@
 
 **Status:** Design approved and accepted by the founder, 15 December 2026 (LLM-124 complete). Planning artifact only; no implementation, installation, deployment or live execution authorized.
 
+**Amendment:** 16 December 2026, founder-approved independent M1 Board improvements; see the living project design and owning Linear decision records.
+
 **Authority:** [LLM-124](https://linear.app/ai-reference-library/issue/LLM-124), [living MVP design](Orchestrator%20MVP%20Design.md), [DT governance](../governance/DT.md), [PLAN](../roles/PLAN.md). The living design and founder decision comments govern conflicts.
 
 ## 1. Runtime and responsibilities
@@ -28,7 +30,7 @@ Broad Railway access is not authorization for unapproved deployment, deletion, p
 
 ## 3. Bootstrap envelope
 
-Logical fields (not final wire schema): role; role-contract location; project/repository; local working directory; authorized target branch; Linear issue ID; governance/workflow and evidence references; planned model/reasoning; authorized permissions; founder instructions; DT, attempt and session correlation IDs. Agents retrieve artifacts and assemble context. Persist bootstrap references and identity in PostgreSQL. Resume with only new instructions/findings/context changes. Do not pass raw credentials in prompts or logs. If a necessary reference or permission is missing, assigned agent reports the blocker.
+Logical fields (not final wire schema): role; role-contract location; project/repository; local working directory; authorized target branch; Linear issue ID; governance/workflow and evidence references; planned model/reasoning; authorized permissions; founder instructions; DT, attempt, session and unique assignment correlation IDs, versioned machine-readable workflow reference. Agents retrieve artifacts and assemble context. Persist bootstrap references and identity in PostgreSQL. Resume with new instructions/findings/context changes and a fresh assignment ID even on the same thread. Do not pass raw credentials in prompts or logs. If a necessary reference or permission is missing, assigned agent reports the blocker.
 
 ## 4. Session adapter
 
@@ -49,9 +51,9 @@ These are proposed adapter mappings, not additional founder decisions or tested 
 
 ## 5. Handoff and telemetry
 
-Structured Linear comments: sender/recipient role, DT/attempt/session IDs, outcome, requested action, evidence references; correlate with issue and actual assignment. Authenticated identity binding must not rely solely on text claiming a role or session. Deduplicate accepted handoffs and do not replay uncertain operations. Agents decide outcomes, apply approved labels before handoff and relinquish lifecycle ownership while idle. LLM-123 defines the authentication model. LLM-125 approves the active agent posting a structured Linear comment then registering its actual ID/content hash using its session credential. Route only matching authenticated, permitted, nonduplicate handoffs. See [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md). Verify actual session credential binding in M2.
+Structured Linear comments: sender/recipient role, DT/attempt/session/assignment IDs, workflow version, outcome, requested action, evidence references; correlate with issue and actual assignment. Authenticated identity binding must not rely solely on text claiming a role or session. Accept at most one valid outcome and workflow transition per unique current assignment, not merely one per comment ID/hash. Reject stale prior-turn outcomes even in the same retained thread, retain sanitized audit records for LOG, and do not replay uncertain operations. Agents decide outcomes, apply approved labels before handoff and relinquish lifecycle ownership while idle. LLM-123 defines the authentication model. LLM-125 approves the active agent posting a structured Linear comment then registering its actual ID/content hash using its session credential. Route only matching authenticated, permitted, nonduplicate handoffs. See [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md). Verify actual session credential binding in M2.
 
-Receive app-server events and forward sanitized activity/duration, model/reasoning, available token usage, command/tool calls/errors, transitions and agent outputs to Railway/PostgreSQL. Exclude secrets before transmission/persistence. Use the approved six-category event envelope and secret redaction in [Observability Design](Observability%20Design.md). No direct file tailing, offline telemetry buffer/replay or extra continuous LLM logger. Retain sanitized data during MVP. On verified merge/cleanup and Done, close the integration DEV session and run separate LOG then RETRO sessions sequentially. Both publish reports as issue comments and persist centrally without modifying delivery labels; both remain available on demand. Trigger RETRO using the current LOG report. Interactive ChatGPT reporting does not require the daemon to run the role.
+Receive app-server events and forward sanitized activity/duration, model/reasoning, available token usage, command/tool calls/errors, transitions and agent outputs to Railway/PostgreSQL. Exclude secrets before transmission/persistence. Use the approved six-category event envelope and secret redaction in [Observability Design](Observability%20Design.md). No direct file tailing, offline telemetry buffer/replay or extra continuous LLM logger. Retain sanitized data during MVP. On verified merge/cleanup and Done, close the integration DEV session and run separate LOG then RETRO sessions sequentially. Both publish reports as issue comments and persist centrally without modifying delivery labels; both remain available on demand. Require verified completion registration for automatic initiation; track registration, persistence and comment publication separately. Trigger RETRO only using the exact persisted LOG ID/version. A missing or uncertain registration or report step remains visible without automatic retry or change to Done. Interactive ChatGPT reporting does not require the daemon to run the role.
 
 ## 6. Failure behavior
 
@@ -59,19 +61,19 @@ Receive app-server events and forward sanitized activity/duration, model/reasoni
 |---|---|
 | Unexpected session failure | Halt affected DT; report failure to Railway |
 | Founder stop or revocation | Interrupt active execution; prevent further triggers |
-| Railway connectivity loss | Let current turn finish; no subsequent role triggering |
+| Railway connectivity loss | Let current turn finish; no subsequent role triggering; do not initiate merge without fresh online authorization |
 | Recovery/continuation | Explicit founder authorization; preserve available evidence and sessions |
 | Uncertain side effects | Stop and report; never blindly repeat |
 | Time/credit estimate exceeded | No automatic interruption |
 
-No automatic restart, recovery or replay. A lost connection may prevent immediate reporting or delivery of a stop command; respect the LLM-123 expiry/authorization contract and LLM-126 accepted missing telemetry on connectivity loss. Preserve already persisted/available evidence; no buffering or replay in MVP. Report gaps without treating them as zero usage. Do not claim disconnected execution is remotely stoppable.
+No automatic restart, recovery or replay. If an already initiated merge is uncertain, verify its actual effect before continuation; no blind retry. A lost connection may prevent immediate reporting or delivery of a stop command; respect the LLM-123 expiry/authorization contract and LLM-126 accepted missing telemetry on connectivity loss. Preserve already persisted/available evidence; no buffering or replay in MVP. Report gaps without treating them as zero usage. Do not claim disconnected execution is remotely stoppable.
 
 ## 7. Remaining validation and dependencies
 
 - LLM-123: approved HTTP/auth, command states/expiry, service layout, core persistence and candidate approval/identity binding. See [Control Plane Design](Control%20Plane%20Design.md); implementation validation remains.
 - LLM-125: approved addressed outcomes, authenticated registration, sequential handoff, self-managed status/label semantics; see [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md).
 - LLM-126: approved event/redaction/retention policy, automatic and interactive reporting, and health-only dashboard; see [Observability Design](Observability%20Design.md). Exact event coverage and runtime interfaces require M2 validation.
-- Feasibility: verify installed app-server initialization, persistent independent threads, model/reasoning support, agent artifact access, event fields/coverage, interruption/close behavior and safe handling of uncertain RPC effects. No live trial conducted.
+- S0 Validation (LLM-141–144): verify installed app-server initialization, model/reasoning selection, session creation/resumption, artifact access and sanitized event capture; live ChatGPT→Railway→daemon→Codex path with basic diagnostics; QA→PLAN→same QA thread with exactly one accepted transition per assignment; confirmed interruption, logical closure and safe handling of uncertain launch. Hold full implementation on an unresolved material feasibility gap. No live trial conducted.
 - LLM-127: incorporate positive/negative acceptance tests and incremental build sequencing. Automatic restart/reconciliation remains LLM-119; offline queue LLM-128.
 
-Founder accepted the completed planning artifact. LLM-123 defines the control-plane design; LLM-125/126 define delivery transitions and observability; local feasibility and capability checks remain prerequisites for M2 implementation planning and verification (LLM-129). No application code or infrastructure changed.
+Founder accepted the completed planning artifact. LLM-123 defines the control-plane design; LLM-125/126 define delivery transitions and observability; local feasibility and capability checks belong to S0 before full implementation (LLM-141–144); PLAN specifies precise boundaries and dependencies before execution. No application code or infrastructure changed.

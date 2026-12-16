@@ -2,6 +2,8 @@
 
 **Status:** Design approved and accepted by the founder, 16 December 2026 (LLM-126 complete). Planning only; no implementation or deployment authorized.
 
+**Amendment:** 16 December 2026, founder-approved independent M1 Board improvements; see the living project design and owning Linear decision records.
+
 **Authority:** [LLM-126](https://linear.app/ai-reference-library/issue/LLM-126), [MVP design](Orchestrator%20MVP%20Design.md), [Daemon Design](Daemon%20Design.md), [Control Plane Design](Control%20Plane%20Design.md), [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md), [LOG](../roles/LOG.md), [RETRO](../roles/RETRO.md). Concrete wire schemas, examples and metric definitions below are implementation proposals unless explicitly approved.
 
 ## 1. Collection and attribution
@@ -13,7 +15,7 @@ Continuously collect available Codex app-server events and existing control-plan
 | Session | initialize, resume, close, fail |
 | Execution | commands, tool calls, outputs and errors |
 | Usage | model, reasoning level, token usage where exposed, duration |
-| Delivery | authenticated handoffs, correction cycles, reviews, QA/CI outcomes, candidate/reviewed SHA and integration/cleanup evidence |
+| Delivery | authenticated handoffs, correction cycles, reviews, QA/CI outcomes, candidate/reviewed SHA, tested base SHA, assignment acceptance and integration/cleanup evidence |
 | Authorization | founder approvals/rejections, revocations and interventions |
 | Health | heartbeat, connectivity, execution errors |
 
@@ -59,31 +61,36 @@ Persist versioned Markdown TEXT plus structured JSONB metrics in PostgreSQL; iss
 
 ## 5. RETRO — evidence-backed improvements
 
-Use the current LOG report as primary factual summary, raw issue evidence as needed, and relevant previous LOG/RETRO reports for patterns and comparisons. May analyze an issue or multiple completed deliveries when requested. Report estimated vs actual time, resource consumption by role/model, recurring defects/corrections, bottlenecks/inefficiencies, prioritized improvements and supporting evidence/limitations. Clearly separate observation, interpretation, recommendation and uncertainty. Reference report versions and underlying evidence; do not conflate distinct estimates or compare incomplete measurements as if complete. Recommendations are proposals, not policy or implementation authorization; founder approves subsequent governance changes or planning tasks.
+Use the exact persisted current LOG report version as primary factual summary, raw issue evidence as needed, and relevant previous LOG/RETRO reports for patterns and comparisons. May analyze an issue or multiple completed deliveries when requested. Report estimated vs actual time, resource consumption by role/model, recurring defects/corrections, bottlenecks/inefficiencies, prioritized improvements and supporting evidence/limitations. Clearly separate observation, interpretation, recommendation and uncertainty. Reference the exact input LOG report ID/version and underlying evidence; do not conflate distinct estimates or compare incomplete measurements as if complete. Recommendations are proposals, not policy or implementation authorization; founder approves subsequent governance changes or planning tasks.
 
 Persist versioned Markdown and JSONB metrics. Attach issue-scoped RETRO reports as comments. For multi-issue analysis without a single owning issue, proposed publication behavior is to return/persist the report and use an explicitly designated comment destination, not indiscriminately post to every issue.
 
 ## 6. Invocation, publication and completion
 
-Both roles support interactive ChatGPT ("operate as LOG/RETRO", with scope) and local Codex via the daemon. Same role contracts, authorized evidence, report format and publication policy. Interactive ChatGPT obtains authorized evidence through MCP; local role sessions use approved role-scoped evidence/report interfaces. Persist centrally, retrieve via MCP. Existing founder-facing request_report and get_report remain. M2 must specify and test scoped evidence-read/report-write MCP operations to support direct ChatGPT analysis; names/schema not yet approved. Do not put credentials in prompts or logs. Local daemon does not inspect repository files or evaluate report quality.
+Both roles support interactive ChatGPT ("operate as LOG/RETRO", with scope) and local Codex via the daemon. Same role contracts, authorized evidence, report format and publication policy. Interactive ChatGPT obtains authorized evidence through MCP; local role sessions use approved role-scoped evidence/report interfaces. Persist centrally, retrieve via MCP. Existing founder-facing request_report and get_report remain. Scoped evidence-read and report-write operations for direct ChatGPT analysis are approved capabilities, separate from the eight founder-facing tool names; M2 must specify/test exact authorization, names and schemas. LOG's access remains current-issue only; RETRO may read relevant authorized historical evidence. Do not put credentials in prompts or logs. Local daemon does not inspect repository files or evaluate report quality.
 
 ```mermaid
 flowchart TD
  D[DEV verified merge and cleanup] --> E[Issue Done; clear active phase]
- E --> C[Close integration DEV session]
+ E --> C[Register verified completion; close integration DEV]
  C --> L[Separate LOG session: current issue facts]
- L --> P[Persist LOG and attach issue comment]
- P --> R[Separate RETRO session: LOG plus historical evidence]
- R --> Q[Persist RETRO and attach issue comment]
- L -.->|Reporting failure| F[Missing/incomplete report; delivery unchanged]
+ L --> P[Persist LOG: immutable ID/version]
+ P --> LC[Attempt LOG issue comment]
+ LC --> R[Separate RETRO session: exact LOG version plus historical evidence]
+ R --> Q[Persist RETRO]
+ Q --> RC[Attempt RETRO issue comment]
+ C -.->|Missing completion registration| F[Incomplete reporting; delivery unchanged]
+ LC -.->|Publication failure| F
+ RC -.->|Publication failure| F
+ L -.->|Reporting failure| F
  R -.->|Reporting failure| F
 ```
 
-Automatic sequence only follows successful DEV merge and verified cleanup; no additional founder prompt for normal reporting in that authorized workflow. DEV/REV/QA sessions need not be retained; run LOG and RETRO sequentially in separate sessions. Reporting is not a delivery gate. No changes to already established delivery labeling or status, no reopening/undoing merge, no automatic correction or recovery. Both reports appear as comments on the worked issue. Absence after the reporting attempt indicates unsuccessful/incomplete reporting. Distinguish not yet generated from failed; preserve any available report/evidence. Proposed failure handling: if current LOG report cannot be produced, do not claim a successful dependent RETRO; surface missing report, stop that automatic reporting sequence and allow explicit on-demand investigation. No new delivery labels or services.
+Automatic sequence requires authenticated registration of successful DEV merge and verified cleanup, plus recorded Done; no additional founder prompt for normal reporting in that authorized workflow. DEV/REV/QA sessions need not be retained; run LOG and RETRO sequentially in separate sessions. Reporting is not a delivery gate. No changes to already established delivery labeling or status, no reopening/undoing merge, no automatic correction or recovery. Both reports appear as comments on the worked issue. Track completion registration, report persistence and Linear publication separately for both reports; associate publication result/comment ID with the exact report version. A missing completion registration can strand automatic reporting; absence is incomplete/unknown rather than success, even if the issue is Done. Surface the missing or uncertain registration from available authoritative records; if connectivity prevents observation, disclose missing evidence and freshness. A stored LOG with failed publication remains available to RETRO; RETRO uses that exact persisted version after LOG's publication attempt, without treating missing comment as successful publication. If LOG persistence fails, stop dependent automatic RETRO and surface the gap. If RETRO persistence or either publication fails, preserve any available report/evidence. No automatic retry or replay in MVP. Explicit on-demand investigation is available but cannot substitute for automatic acceptance evidence. No new delivery labels or services.
 
 ## 7. Health-only dashboard
 
-Read-only React view hosted by the application service; approved heartbeat 15s and offline threshold 45s. Show current recorded data and freshness; do not infer completion. Conceptual wireframe:
+Basic sanitized diagnostic evidence and health/freshness are available in S0/S1. S3 implements the read-only React view hosted by the application service; approved heartbeat 15s and offline threshold 45s. Show current recorded data and freshness; do not infer completion. Conceptual wireframe:
 
 ```text
 Orchestrator / Health                Last updated: <UTC>
@@ -98,4 +105,4 @@ Include the current reporting agent when one is active, distinguishing it from c
 
 ## 8. Acceptance and implementation boundaries
 
-LLM-127 must include: correlated event collection and deduplication; credential exclusion; accurate usage and missing-data disclosure; connectivity loss without replay/automatic restart; issue-only factual LOG and history-aware RETRO; post-cleanup sequence in separate sessions, central persistence and both issue comments; failure does not alter Done/labels; interactive ChatGPT invocation with scoped MCP evidence/report access; health-only UI and stale data. M2 PLAN defines exact schemas, tested event availability, auth, safe publication and sequence mechanics. No implementation or live reporting performed as part of this design.
+LLM-127 must include: correlated event collection and deduplication; credential exclusion; accurate usage and missing-data disclosure; connectivity loss without replay/automatic restart; issue-only factual LOG and history-aware RETRO; post-cleanup sequence in separate sessions, separate completion registration, persistence, comment publication, exact LOG version provenance and both automatic issue comments; failure does not alter Done/labels or trigger replay; interactive ChatGPT invocation with scoped MCP evidence/report access; health-only UI and stale data. M2 PLAN defines exact schemas, tested event availability, auth, safe publication and sequence mechanics. No implementation or live reporting performed as part of this design.

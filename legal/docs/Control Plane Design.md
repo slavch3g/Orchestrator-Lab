@@ -2,6 +2,8 @@
 
 **Status:** Design approved and accepted by the founder, 15 December 2026 (LLM-123 complete). No implementation or deployment authorized.
 
+**Amendment:** 16 December 2026, founder-approved independent M1 Board improvements; see the living project design and owning Linear decision records.
+
 **Authority:** [LLM-123](https://linear.app/ai-reference-library/issue/LLM-123), [MVP design](Orchestrator%20MVP%20Design.md), [Daemon Design](Daemon%20Design.md), [DT governance](../governance/DT.md).
 
 ## 1. Architecture and responsibilities
@@ -21,7 +23,7 @@ flowchart TD
  S <--> DB[(PostgreSQL service)]
 ```
 
-All components labeled same app run in the application service, not separate Railway services.
+All components labeled same app run in the application service, not separate Railway services. Basic diagnostics begin in S0/S1; the read-only React dashboard is implemented in S3.
 
 ## 2. Founder-facing MCP tools
 
@@ -38,7 +40,7 @@ Approved names and purposes below. Inputs/outputs are a **proposed logical contr
 | request_report | LOG/RETRO, issue/attempt/scope, idempotency key | report request/command reference |
 | get_report | report ID or issue/attempt/type | stored report, evidence, creation time and version |
 
-No merge authorization inferred from a status or a comment. A rejection with actionable feedback requires explicit authorization of a new attempt; no automatic retry. Tool success denotes accepted/completed control operation, not issue completion. Under LLM-126, automatic post-cleanup LOG then RETRO each publish issue report comments and persist centrally; both are also available on demand or directly in ChatGPT. Report operations never change delivery labels/status.
+No merge authorization inferred from a status or a comment. Rejection records a control-plane hold; when delivery sessions are closed the founder or explicitly instructed ChatGPT applies In Progress + Blocked in Linear, with hold retained if the update fails pending manual reconciliation. A rejection with actionable feedback requires explicit authorization of a new attempt; no automatic retry. Tool success denotes accepted/completed control operation, not issue completion. Under LLM-126, automatic post-cleanup LOG then RETRO each publish issue report comments and persist centrally; both are also available on demand or directly in ChatGPT. Report operations never change delivery labels/status.
 
 ## 3. REST and health interface
 
@@ -58,7 +60,7 @@ Illustrative versioned routes; concrete serialization, errors, transport securit
 | GET /v1/evidence | authorized role | scoped evidence retrieval for assigned reporting task |
 | GET /v1/health | authenticated read-only dashboard | health snapshot, timestamp, stale indicator; no command or mutation capability |
 
-Session-authenticated calls remain scoped to assigned work. The approved authenticated handoff contract (LLM-125) requires the active agent to post its structured Linear comment, then register its actual comment ID and content hash with Railway using its session credential. The daemon monitors Linear and routes only a matching registered comment, after checking assignment, authorization, permitted workflow and deduplication. No role prefix or self-declared ID alone suffices. Registering a result does not authorize the server to judge its technical merit or change Linear status. See [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md) for the approved mechanics. Concrete hashing/serialization and endpoint behavior remain implementation-validation work; endpoints are not tested or deployed.
+Session-authenticated calls remain scoped to assigned work. The approved authenticated handoff contract (LLM-125) requires the active agent to post its structured Linear comment, then register its actual comment ID and content hash with Railway using its session credential, bound to the unique current assignment ID and machine-readable workflow version. The daemon monitors Linear and routes only a matching registered comment, after checking assignment, authorization and permitted workflow. Atomically accept at most one valid outcome/transition per assignment, even when separate comment IDs or different hashes arrive. Stale/duplicate records are retained as sanitized audit evidence; they never advance a workflow or reset counters. No role prefix or self-declared ID alone suffices. Registering a result does not authorize the server to judge its technical merit or change Linear status. See [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md) for the approved mechanics. Concrete hashing/serialization and endpoint behavior remain implementation-validation work; endpoints are not tested or deployed.
 
 ## 4. Authentication and authority
 
@@ -71,7 +73,7 @@ Session-authenticated calls remain scoped to assigned work. The approved authent
 
 Use TLS and validate identity, authorization, scope, validity and revocation server-side. Do not put credentials in prompts, Linear comments, telemetry or reports; provision through secure runtime mechanisms, verify availability. Session credentials cannot approve reserved founder actions. Maintain one shared Linear integration identity; separate internal identity binding is required. Preserve context-only local agent role restrictions: authentication is not local sandboxing. Exact OAuth provider, token storage/rotation/issuance, session delivery and hash binding remain implementation choices requiring validation. Broad Railway access is not permission to deploy/delete or expand privileges without founder authorization.
 
-Approval records identify founder, DT/attempt, exact reserved action, canonical parameters (including candidate SHA and target for merge), decision, timestamp and validity/revocation. A changed action/target invalidates the approval. Record use; prevent duplicate side effects. PLAN thresholds and decomposition approvals remain required. Agents retain responsibility for checking their assigned operation and reporting evidence.
+Approval records identify founder, DT/attempt, exact reserved action, canonical parameters (including PR head SHA, target branch name and exact tested base SHA for merge), decision, timestamp and validity/revocation. A changed action, head or tested base invalidates the approval. Revalidate affected review/QA/CI evidence and obtain renewed QA-requested founder approval. Require a fresh successful online authorization check immediately before merge; deny initiation offline, revoked, invalid or uncertain. In-flight merge cannot be assumed cancelled; verify actual effect before continuation, never blindly retry. A head-only merge constraint is not proof of base freshness. Record use; prevent duplicate side effects. PLAN thresholds and decomposition approvals remain required. Agents retain responsibility for checking their assigned operation and reporting evidence.
 
 ## 5. Command lifecycle
 
@@ -106,7 +108,7 @@ No offline queue or automatic replay. Persist command ID, idempotency key, type,
 | Offline threshold | 45 s |
 | Pending expiry | 45 s |
 
-Configurable; server time used for validity. Reject commands to unavailable daemon; expire unaccepted commands, retain records. A successful heartbeat does not prove issue success. On Railway connectivity loss allow current turn to finish, prohibit further triggers until explicit founder reauthorization. Stop/revocation interrupts when received; if disconnected, remote stop cannot be guaranteed or acknowledged until connectivity is restored. No automatic recovery, queue/replay, or time/credit interruption. Preserve already persisted/available evidence; missing telemetry during disconnection is accepted for MVP, with no telemetry buffering or replay (M3 LLM-134). Reconnection for reporting/health is not authorization to resume work.
+Configurable; server time used for validity. Reject commands to unavailable daemon; expire unaccepted commands, retain records. A successful heartbeat does not prove issue success. On Railway connectivity loss allow current turn to finish, prohibit further triggers until explicit founder reauthorization, but never initiate a merge without the fresh online authorization check. Stop/revocation interrupts when received; if disconnected, remote stop cannot be guaranteed or acknowledged until connectivity is restored. No automatic recovery, queue/replay, or time/credit interruption. Preserve already persisted/available evidence; missing telemetry during disconnection is accepted for MVP, with no telemetry buffering or replay (M3 LLM-134). Reconnection for reporting/health is not authorization to resume work.
 
 ## 7. Persistence — logical data model
 
@@ -115,20 +117,20 @@ Eight approved core entities; fields below are candidate minimum schema, not DDL
 | Entity | Key fields/references |
 |---|---|
 | delivery_teams | id, issue ID, project/repo/cwd/target references, config/permission snapshot, state |
-| attempts | id, dt_id, authorization reference, workflow/spec reference, correction counters, start/end/state |
+| attempts | id, dt_id, authorization reference, versioned machine-readable workflow/spec reference, current unique assignment and accepted-transition record, correction counters, start/end/state |
 | sessions | id, attempt_id, role, app-server thread ID, bootstrap references, model/reasoning, logical state, credential reference (not secret), timestamps |
 | commands | id, attempt_id where applicable, daemon_id, type, authorization/approval ref, idempotency key, payload, state, expiry, timestamps, result/evidence |
 | approvals | id, founder identity, dt/attempt, action/target/revision binding, decision/revocation, timestamps |
 | events | id, category/type, severity, correlation IDs, source, occurred/received times, sanitized JSONB payload, evidence refs |
-| reports | id, issue/attempt, LOG/RETRO type, version, author, timestamps, Markdown TEXT, metrics JSONB, source refs |
+| reports | id, issue/attempt, LOG/RETRO type, version, author, timestamps, Markdown TEXT, metrics JSONB, source refs, exact LOG version for RETRO, independent publication state |
 | daemons | id, authenticated identity reference, health, last heartbeat, current assignment, connection state |
 
-Relationship: DT 1:N attempts; attempt 1:N sessions/commands/approvals/events; daemon 1:N commands/sessions; reports reference their issue/attempt and evidence. Events include handoff registration/audit metadata as appropriate; no additional core entity approved. Enforce one active DT and sequential role execution; preserve independent per-route correction counters and exact reviewed/final revisions. Agent status writes remain in Linear.
+Relationship: DT 1:N attempts; attempt 1:N sessions/commands/approvals/events; daemon 1:N commands/sessions; reports reference their issue/attempt and evidence. Events include authenticated completion registration, assignment/handoff acceptance and audit metadata as appropriate; separate report persistence and comment publication outcomes; no additional core entity approved. Missing completion registration or report publication must be visible as incomplete/unknown, with no autonomous retry and no change to Done. Enforce one active DT and sequential role execution; preserve independent per-route correction counters and exact reviewed/final revisions. Agent status writes remain in Linear.
 
 ## 8. Validation and unresolved technical details
 
 - LLM-125: approved authenticated comment-ID/content-hash binding and delivery transitions/evidence gates; see [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md). Implementation verification remains.
-- LLM-126: approved event/report envelopes, redaction/retention, health UI and automatic post-delivery reporting; see [Observability Design](Observability%20Design.md). Interactive LOG/RETRO need authorized MCP evidence retrieval and report persistence, not just get_report. Exact role-facing MCP schemas are M2 proposals; preserve the eight approved founder-facing tool names.
+- LLM-126: approved event/report envelopes, redaction/retention, health UI and automatic post-delivery reporting; see [Observability Design](Observability%20Design.md). Interactive LOG/RETRO require scoped MCP evidence-read and report-write operations, including exact report-version references and authorized publication. Local agents use scoped evidence/report interfaces. Exact role-facing operation names/schema are M2 planning proposals; preserve the eight approved founder-facing tool names. Track completion registration, persistence and publication separately.
 - LLM-127: demonstrate positive/negative authorization, expired/duplicate commands, stop/connection loss, explicit resume, evidence and reports.
 - M2 PLAN: specify API schemas, migrations, auth provisioning, tests and installed app-server capability verification. Verify OAuth integration and runtime credential delivery; no direct deployment or access changes performed. Candidate route names, columns and transaction mechanics are proposals for implementation, not separate founder-approved design decisions.
 
