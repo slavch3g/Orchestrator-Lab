@@ -8,18 +8,24 @@
 
 ## 1. Collection and attribution
 
-Continuously collect available Codex app-server events and existing control-plane/handoff evidence; no extra synchronous reporting work for DEV/REV/QA. No continuous LOG agent, direct daemon project-file reads, local log tailing, extra worker service or database entity. The daemon forwards sanitized events via REST to PostgreSQL in Railway. Control-plane events originate in the application; preserve source and correlation. Capture only supported, authorized data; do not invent unavailable model metrics or policy violations.
+Collect available Codex app-server events and existing control-plane and handoff evidence continuously, without adding synchronous reporting work for QA1, DEV, REV or QA2. No continuous LOG agent, direct daemon project-file reads, local log tailing, extra worker service or database entity. The daemon forwards sanitized events via REST to PostgreSQL in Railway. Control-plane events originate in the application. Preserve source and correlation. Capture only supported, authorized data. Do not invent unavailable model metrics or policy violations.
 
 | Category | Examples |
 |---|---|
 | Session | initialize, resume, close, fail |
 | Execution | commands, tool calls, outputs and errors |
-| Usage | model, reasoning level, token usage where exposed, duration |
-| Delivery | authenticated handoffs, correction cycles, reviews, QA/CI outcomes, candidate/reviewed SHA, tested base SHA, assignment acceptance and integration/cleanup evidence |
+| Usage | requested model and effort, independently reported runtime values where available, token usage where exposed, duration |
+| Delivery | authenticated handoffs, assignment acceptance, per-route corrections, QA1 test revisions, pre-PR CI, PR checks, REV and QA2 outcomes, candidate and reviewed SHAs, tested base SHA, integration and cleanup evidence |
 | Authorization | founder approvals/rejections, revocations and interventions |
 | Health | heartbeat, connectivity, execution errors |
 
 Linear is authoritative for issue specifications and delivery status, GitHub for code/PR evidence, Railway for persisted control and telemetry records. A heartbeat or process exit is not proof of completed work. Preserve the distinction between an observed event, an authenticated agent claim, independently verified evidence and a missing record.
+
+Attribute readiness, acceptance test and checklist changes to QA1, and application and implementation test changes to DEV. Distinguish the fresh QA2 verification session from QA1 and the S0 QA trial actor. Preserve evidence that QA2 established expectations before inspecting QA1’s suite, then correlate each reassessment with a fresh assignment in QA2’s retained thread. Record QA2’s acceptance checks, applicable live validations and required final CI. Distinguish the actual REV-reviewed revision from the final candidate, particularly after corrections returned directly to QA2.
+
+Record which active owner ran pre-PR CI, the tested head and base, the green result before opening or updating the single ready PR and the required PR check results before REV on each applicable revision. A green test-only correction by QA1 before REV advances directly to REV. Attribute each accepted cross-role request to its [directional counter](Control%20Plane%20Design.md#delivery-routing). Separate the owner’s own CI fixes, reruns and reassessments from new correction requests.
+
+Under the [LLM-141 waiver](https://linear.app/ai-reference-library/issue/LLM-141/validate-installed-codex-app-server-model-selection-session-lifecycle#comment-9566268f-93ee-481e-a1f6-fb1577d26b13), keep unavailable runtime model or reasoning effort unknown. Disclose the evidence gap without inferring actual execution from the request or thread configuration. Preserve reported mismatches and reroutes. Independent proof is deferred to [LLM-145](https://linear.app/ai-reference-library/issue/LLM-145) in M2 / S5 — Post-MVP.
 
 ## 2. Event envelope
 
@@ -51,8 +57,8 @@ LOG summarizes all applicable collected metrics for the current issue, or the ex
 |---|---|
 | Scope | issue, DT/attempts, time range, report ID/version and evidence coverage |
 | Timeline | observed actions/handoffs by role and timestamps |
-| Usage | actual models/reasoning, available tokens and execution duration by role; totals with units/coverage |
-| Outcomes | corrections, REV/QA/CI results, actual reviewed/final candidate SHA, merge/cleanup evidence |
+| Usage | requested and observed model and reasoning values by role, unknowns, available tokens and execution duration, totals with units and coverage |
+| Outcomes | corrections by route, QA1 tests, DEV implementation, pre-PR CI and PR checks, REV and QA2 results, actual reviewed and final candidate SHAs, merge and cleanup evidence |
 | Exceptions | errors, blockers, founder interventions and recorded decisions |
 | Status | current recorded delivery status and next action from authoritative records |
 | Evidence | source references, gaps and known limitations |
@@ -86,7 +92,7 @@ flowchart TD
  R -.->|Reporting failure| F
 ```
 
-Automatic sequence requires authenticated registration of successful DEV merge and verified cleanup, plus recorded Done; no additional founder prompt for normal reporting in that authorized workflow. DEV/REV/QA sessions need not be retained; run LOG and RETRO sequentially in separate sessions. Reporting is not a delivery gate. No changes to already established delivery labeling or status, no reopening/undoing merge, no automatic correction or recovery. Both reports appear as comments on the worked issue. Track completion registration, report persistence and Linear publication separately for both reports; associate publication result/comment ID with the exact report version. A missing completion registration can strand automatic reporting; absence is incomplete/unknown rather than success, even if the issue is Done. Surface the missing or uncertain registration from available authoritative records; if connectivity prevents observation, disclose missing evidence and freshness. A stored LOG with failed publication remains available to RETRO; RETRO uses that exact persisted version after LOG's publication attempt, without treating missing comment as successful publication. If LOG persistence fails, stop dependent automatic RETRO and surface the gap. If RETRO persistence or either publication fails, preserve any available report/evidence. No automatic retry or replay in MVP. Explicit on-demand investigation remains available. It cannot establish that automatic reporting ran. No new delivery labels or services.
+Automatic sequence requires authenticated registration of successful DEV merge and verified cleanup, plus recorded Done; no additional founder prompt for normal reporting in that authorized workflow. Reporting does not require the QA1, DEV, REV or QA2 delivery sessions. Run LOG and RETRO sequentially in separate sessions. Reporting is not a delivery gate. No changes to already established delivery labeling or status, no reopening/undoing merge, no automatic correction or recovery. Both reports appear as comments on the worked issue. Track completion registration, report persistence and Linear publication separately for both reports; associate publication result/comment ID with the exact report version. A missing completion registration can strand automatic reporting; absence is incomplete/unknown rather than success, even if the issue is Done. Surface the missing or uncertain registration from available authoritative records; if connectivity prevents observation, disclose missing evidence and freshness. A stored LOG with failed publication remains available to RETRO; RETRO uses that exact persisted version after LOG's publication attempt, without treating missing comment as successful publication. If LOG persistence fails, stop dependent automatic RETRO and surface the gap. If RETRO persistence or either publication fails, preserve any available report/evidence. No automatic retry or replay in MVP. Explicit on-demand investigation remains available. It cannot establish that automatic reporting ran. No new delivery labels or services.
 
 ## 7. Health-only dashboard
 
