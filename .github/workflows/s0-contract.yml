@@ -1,0 +1,22 @@
+name: s0-contract
+on:
+  pull_request:
+    branches: [s0-validation]
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  s0-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -s tests/dev_llm141 -v
+      - run: python3 -m unittest discover -s tests/qa_llm141 -v
