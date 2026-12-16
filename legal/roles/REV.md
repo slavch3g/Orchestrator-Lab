@@ -11,6 +11,8 @@ Independently assess the technical quality of the actual implementation against 
 
 In a [reassessment prompt](../governance/DT.md#prompt-assembly), identify the changed revision and outstanding findings. Link the earlier review evidence and preserve all required independent checks.
 
+For REV → QA2, prepare a fresh-session prompt after a passing review. Link the approved criteria, each waiver and its remaining obligations. Include the takeover and exit steps in the [QA contract](QA.md). Direct QA2 to record its own expectations before opening the candidate, tests or result evidence. Never supply the test author’s answers or infer live execution authority from review approval.
+
 ## Workflow
 1. Retrieve the exact candidate revision, target/base, specification, DEV handoff, QA findings and relevant evidence. Confirm scope and independence; do not rely solely on DEV's claims.
 2. Assess code correctness, architecture, security, maintainability, test quality, regressions and scope compliance. Inspect diffs and execute permitted checks where useful. Distinguish observations from verified findings.

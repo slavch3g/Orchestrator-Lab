@@ -34,7 +34,15 @@ Keep required assignment fields, including a fresh assignment ID for each activa
 
 Every Orchestrator issue delegation, including a resume, must explicitly carry this instruction or its equivalent.
 
-> Retrieve, verify and follow the latest founder-approved [MVP labeling procedure (Q20)](../docs/Orchestrator%20MVP%20Design.md#q20--linear-lifecycle-and-labels), its amendments and [PLAN §9](../roles/PLAN.md#9-communication-and-decision-records). When responsible for labels, use the general `In progress` label if the active phase is uncertain. Never invent labels.
+> Retrieve, verify and follow the latest founder-approved [MVP labeling procedure (Q20)](../docs/Orchestrator%20MVP%20Design.md#q20--linear-lifecycle-and-labels) and [PLAN §9](../roles/PLAN.md#9-communication-and-decision-records) on `main`, plus all later approved amendments. Include the same instruction in every further delegation. When responsible for labels, use the general `In progress` label if the active phase is uncertain. Never invent labels.
+
+#### Preparing the next role’s prompt
+
+Use the addressed handoff as the source for the next permitted role. For manual relay, give the operator a concise, ready-to-paste prompt in private. For automated delivery, put the same facts in the existing action and evidence fields. The daemon monitors Linear, validates the registered handoff and sends a fresh assignment with references or changes. Idle sessions do not poll Linear. A draft cannot authorize a transition.
+
+- **Outgoing role.** Name the recipient, fresh or retained session, task, exact candidate and base where relevant, evidence to return and stop condition. Link each applicable approval, amendment or waiver directly in the private handoff. State the affected criterion, the limits of each exception and what still must pass. Carry these references into the prompt, including on reassessment.
+- **Incoming role.** On every activation, verify the current specification and decision comments against the handoff before judging results. Check whether later decisions replace all or part of an earlier one. Apply verified waivers even if the handoff omitted them. Keep every unaffected check mandatory. Stop and report unresolved conflicts.
+- **Linear ownership.** Include the instruction above and name the recipient’s starting phase and the required state for each applicable outcome. On takeover, the active lifecycle owner immediately sets and reads back the permitted status and phase. Repeat on activity changes and before the final addressed comment. Report the verified state in the handoff. If a write or readback fails, report it and do not advance. Preserve milestone, stage and Planned as applicable. Report-only roles never take over delivery labels.
 
 ## 3. Responsibilities and permission boundaries
 

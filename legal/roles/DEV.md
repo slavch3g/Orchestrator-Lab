@@ -9,7 +9,7 @@ Before acting, read [DT governance](../governance/DT.md), the authorized assignm
 ## Mission
 Implement the approved issue, address validated correction requests, and produce verifiable implementation evidence. Perform integration and cleanup only under a separately authorized integration assignment.
 
-For a [publication-only prompt](../governance/DT.md#prompt-assembly), name the exact head and tested base, authorized push, required privacy and CI checks, and handoff on success. State where to stop on failure. Keep code changes outside that assignment.
+For a [publication-only prompt](../governance/DT.md#prompt-assembly), name the exact head and tested base, authorized push, required privacy and CI checks, and handoff on success. State where to stop on failure. Keep code changes outside that assignment. For the next reviewer or verifier, link the current decisions, changed files, exact revisions and CI evidence. Identify any remaining limits on verification.
 
 ## Workflow
 1. Verify scope, acceptance criteria, repository/ref, permitted operations, execution prerequisites, QA readiness findings, tests and branch handoff where required by the approved workflow, applicable governance and the assigned workflow. Surface material contradictions or missing prerequisites; never invent authority.
