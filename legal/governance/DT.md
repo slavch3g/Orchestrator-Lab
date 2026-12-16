@@ -2,7 +2,7 @@
 
 **Status:** Approved by the project owner on 15 December 2026 (LLM-122). This contract grants no execution authorization.
 
-**Amendments · 16 December 2026.** The owner approved the M1 Board improvements and subsequent decisions on [candidate CI and one ready PR](https://linear.app/ai-reference-library/issue/LLM-125/d4-specify-single-issue-delivery-lifecycle-linear-and-github-gates#comment-24971ee4-8e88-43b4-b8a6-939551d96cfa), [independent QA assignments](https://linear.app/ai-reference-library/issue/LLM-122/d1-define-dt-roles-authority-permissions-and-escalation#comment-751bf9bd-7775-4f5d-9397-954add05fb1f) and [directional correction allowances](https://linear.app/ai-reference-library/issue/LLM-125/d4-specify-single-issue-delivery-lifecycle-linear-and-github-gates#comment-746d70d6-36de-4e8d-bb16-b5dbbc04a49b). Changes to delivery procedure grant no execution, publication or spending authority.
+**Amendments · 16 December 2026.** The owner approved the M1 Board improvements and subsequent decisions on [candidate CI and one ready PR](https://linear.app/ai-reference-library/issue/LLM-125/d4-specify-single-issue-delivery-lifecycle-linear-and-github-gates#comment-24971ee4-8e88-43b4-b8a6-939551d96cfa), [independent QA assignments](https://linear.app/ai-reference-library/issue/LLM-122/d1-define-dt-roles-authority-permissions-and-escalation#comment-751bf9bd-7775-4f5d-9397-954add05fb1f) and [directional correction allowances](https://linear.app/ai-reference-library/issue/LLM-125/d4-specify-single-issue-delivery-lifecycle-linear-and-github-gates#comment-746d70d6-36de-4e8d-bb16-b5dbbc04a49b). The founder approved [private handling of delivery metadata](https://linear.app/ai-reference-library/issue/LLM-122/d1-define-dt-roles-authority-permissions-and-escalation#comment-66a59d19-9c43-416e-b29b-231ef37b2a7b) and [pre-PR CI with verified revisions](https://linear.app/ai-reference-library/issue/LLM-125/d4-specify-single-issue-delivery-lifecycle-linear-and-github-gates#comment-10c3590f-c73b-4662-a241-9a725624eebc) on 16 December 2026. Changes to delivery procedure grant no execution, publication or spending authority.
 
 **Basis:** Approved delivery-design decisions and subsequent amendments, 15 December 2026. This is a reusable contract; the applicable project profile supplies mandatory stages, authorization policy, tooling, limits and enforcement mechanism. It grants no execution permissions. The current Orchestrator project profile is [Orchestrator MVP Design](../docs/Orchestrator%20MVP%20Design.md); it is maintained separately rather than duplicated here.
 
@@ -69,6 +69,14 @@ REV, QA1 and QA2 use four handoff outcomes. Keep these separate from tracker lab
 | BLOCKED | Required verification cannot be completed, or blocking findings remain after the applicable correction limit is exhausted. |
 
 Both passing outcomes may advance to the next permitted gate with evidence. A blocked outcome must not trigger another automatic correction at exhaustion. Exact protocol encoding and outcome-to-state mapping are project execution-design decisions.
+
+### Publication privacy
+
+Keep real attempt, assignment, session, thread, turn and command identifiers, private paths, raw prompts, personal details and credentials out of tracked content, Git history, CI output, artifacts and PRs. Use synthetic values in documentation, tests, fixtures and examples. Issue numbers, approved public Git identities, revision SHAs, branch names and sanitized technical results may appear where needed. Keep required correlation fields in authorized private handoffs and sanitized evidence stores. Never record credentials.
+
+Before every push, including one that starts CI, the active owner reviews all outgoing commits locally. Inspect each snapshot and diff, filenames, commit messages, author and committer names and emails. A deletion at the tip leaves earlier commits exposed. Use the project’s local checker alongside this review. Inspect proposed PR text, attachments and CI output paths before publication. Record the reviewed range and result privately. Recheck after changes.
+
+Stop on any exposure, unknown publication scope or incomplete inspection. Report only the category and safe location privately. Obtain separate authority before rewriting history. A clean scan, a CI result or a local correction grants no publication authority.
 
 ### Development candidate and review
 
