@@ -489,6 +489,8 @@ class ProbeClient:
             require(("before", thread) in self.history.snapshots and ("after", thread) in self.history.snapshots,
                     "independent before/after history missing")
         result = assess_run(self.record, self.history.read)
+        if self.halted:
+            result["verdict"] = "HOLD"
         capture_event(result, self.sink)
         return result
 

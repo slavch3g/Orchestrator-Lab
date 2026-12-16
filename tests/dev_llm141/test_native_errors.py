@@ -112,6 +112,65 @@ class NativeErrorTests(unittest.TestCase):
     def test_clean_interrupted_control_still_passes(self):
         self.assertEqual(self.finish()["verdict"], "PASS")
 
+    def fail_initial_error_capture(self, *, pump=False):
+        calls = []
+        failed = []
+        def sink(value):
+            calls.append(value)
+            if value.get("type") == "delivery" and value.get("method") == "error" and not failed:
+                failed.append(True)
+                raise OSError(self.canary)
+        self.client.sink = sink
+        if pump:
+            rpc = StdioRPC.__new__(StdioRPC)
+            rpc.authority, rpc.held = {"synthetic": True}, False
+            rpc.sink, rpc.handler = sink, self.client.observe
+            rpc.receive = lambda *args: {"method": "error", "params": {
+                "threadId": "native-thread", "turnId": "native-2",
+                "error": self.error, "willRetry": False}}
+        with self.assertRaises(OSError) as exc:
+            rpc.pump() if pump else self.notification()
+        self.assertTrue(self.client.halted)
+        if pump:
+            self.assertTrue(rpc.held)
+        self.assertEqual(len(failed), 1)
+        self.assertEqual(len(calls), 1)  # No retry or fallback write after failure.
+        self.assertFalse(any(e["type"] == "error" for e in self.client.record["events"]))
+        encoded = str(exc.exception) + json.dumps(calls)
+        self.assertNotIn(self.canary, encoded)
+        self.assertNotIn("synthetic-private-prompt", encoded)
+        self.client.sink = self.h.sinks.append
+        return rpc if pump else None
+
+    def assert_repeated_hold(self, start):
+        for _ in range(2):
+            self.assertEqual(self.client.assess()["verdict"], "HOLD")
+            self.assertTrue(self.client.halted)
+        verdicts = [v["verdict"] for v in self.h.sinks[start:] if "verdict" in v]
+        self.assertTrue(verdicts)
+        self.assertTrue(all(v == "HOLD" for v in verdicts))
+        encoded = json.dumps([self.h.sinks, self.client.record])
+        self.assertIn(self.client.record["safe_marker"], encoded)
+        self.assertNotIn(self.canary, encoded)
+        self.assertNotIn("synthetic-private-prompt", encoded)
+
+    def test_initial_delivery_capture_failure_holds_after_shutdown_and_reassessment(self):
+        self.fail_initial_error_capture()
+        start = len(self.h.sinks)
+        self.assertEqual(self.finish()["verdict"], "HOLD")
+        self.assertFalse(self.client.ownership)
+        self.assertTrue(self.client.wait.settled)
+        self.assert_repeated_hold(start)
+
+    def test_late_initial_capture_failure_through_pump_invalidates_prior_pass(self):
+        previous = self.finish()
+        self.assertEqual(previous["verdict"], "PASS")
+        start = len(self.h.sinks)
+        rpc = self.fail_initial_error_capture(pump=True)
+        self.assert_repeated_hold(start)
+        self.assertTrue(rpc.held)
+        self.assertEqual(previous["verdict"], "PASS")  # Keep the original evidence.
+
     def test_stdio_call_and_pump_do_not_retry_an_observer_sink_failure(self):
         for operation in ("call", "pump"):
             with self.subTest(operation=operation):
