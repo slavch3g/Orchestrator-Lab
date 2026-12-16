@@ -255,7 +255,8 @@ class ProbeClient:
         self.ownership, self.pending, self.halted = True, None, False
         self.record = {"trial_threads": [], "events": [], "dispatch": [], "inputs": [], "reads": [],
                        "fixture": fixture_inventory(references["fixture"]), "safe_marker": secrets.token_hex(24),
-                       "usage": None, "interventions": [], "reroutes": [], "output": {}}
+                       "usage": None, "interventions": [], "reroutes": [], "output": {},
+                       "history_mode": "after_first"}
         self._seen_notifications = {}
         self._creating = False
         self.rpc.handler = self.observe
@@ -319,7 +320,69 @@ class ProbeClient:
         self._creating = False
         self.configured(result)
         self.record["trial_threads"].append(self.thread)
-        self.history.snapshot("before", self.thread)
+
+    def checked_history(self, phase):
+        """Require the real dispatched turns, never an inferred empty baseline."""
+        try:
+            rows = self.history.snapshot(phase, self.thread)
+            requests = self.record["dispatch"]
+            require(len(requests) in (1, 2), "history request count")
+            expected = {r["turn"]: "completed" if i == 0 else "interrupted"
+                        for i, r in enumerate(requests)}
+            require(len(rows) == len(expected) == len(requests)
+                    and {r["turn"] for r in rows} == set(expected), "history turn count")
+            require(all(r["thread"] == self.thread and r["started"] is True
+                        and r["terminal"] == expected[r["turn"]]
+                        for r in rows), "history turn conflict")
+            if any(r.get("error") is not None for r in rows):
+                self.halted = True
+                require(phase in ("settled", "after"), "first history error")
+            return rows
+        except EvidenceSinkError:
+            self.halted = True
+            raise
+        except Exception:
+            self.halted = True
+            raise EvidenceError("independent history check failed; hold") from None
+
+    def verify_first_and_refusal(self):
+        try:
+            events = self.record["events"]
+            first = self.record["dispatch"][0]
+            pair = [self.thread, first["turn"]]
+            starts = lambda: sorted({(e.get("thread"), e.get("turn"))
+                                     for e in events if e["type"] == "started"})
+            require(events and events[-1]["type"] == "idle" and events[-1]["source"] == "runtime"
+                    and [events[-1]["thread"], events[-1]["turn"]] == pair
+                    and events[-1]["payload"].get("active_turn", "missing") is None
+                    and starts() == [tuple(pair)]
+                    and any(e["type"] == "terminal" and e["source"] == "runtime"
+                            and [e["thread"], e["turn"]] == pair
+                            and e["payload"]["state"] == "completed" for e in events),
+                    "first completion and idle required")
+            before = self.checked_history("first")
+            request = {**first, "effort": "unsupported"}
+            attempted = []
+            proof = {"type": "guard_refusal", "source": "client", "request": request,
+                     "dispatch_count_before": len(self.record["dispatch"]),
+                     "start_events_before": starts()}
+            accepted = guarded_start(self.facts, lambda c: model_page(self.rpc, c),
+                                     ROLE_PAIRS, request, attempted.append)
+            after = self.checked_history("refused")
+            proof.update(accepted=accepted, dispatches=len(attempted),
+                         dispatch_count_after=len(self.record["dispatch"]), start_events_after=starts())
+            capture_event(proof, lambda value: self.record.__setitem__("refusal", value))
+            capture_event(proof, self.sink)
+            require(not accepted and not attempted and before == after
+                    and proof["dispatch_count_before"] == proof["dispatch_count_after"] == 1
+                    and proof["start_events_before"] == proof["start_events_after"] == [tuple(pair)],
+                    "unsupported guard changed history or starts")
+        except EvidenceSinkError:
+            self.halted = True
+            raise
+        except Exception:
+            self.halted = True
+            raise EvidenceError("first-turn or refusal verification failed; hold") from None
 
     def activate(self, assignment, *, resume=False):
         self._live()
@@ -327,6 +390,7 @@ class ProbeClient:
                 and all(v["assignment"] != assignment for v in self.record["inputs"]), "activation identity")
         require(len(self.record["inputs"]) == (1 if resume else 0), "activation sequence")
         if resume:
+            self.verify_first_and_refusal()
             result = self.rpc.call("thread/resume", {"threadId": self.thread, "model": MODEL, "excludeTurns": True})
             require(result["thread"]["id"] == self.thread, "resume thread mismatch")
             self.configured(result)
@@ -475,19 +539,20 @@ class ProbeClient:
         require(events and events[-1]["type"] == "idle" and any(
             e["type"] == "terminal" and e["turn"] == self.last_turn
             and e["payload"]["state"] == "interrupted" for e in events), "missing confirmed stop")
-        prior = self.history.snapshot("settled", self.thread)
+        prior = self.checked_history("settled")
         self.ownership = False
         self.emit("closed", {"ownership_ended": True})
         reply = self.rpc.call("thread/unsubscribe", {"threadId": self.thread})
         require(reply.get("status") == "unsubscribed", "release not confirmed")
-        after = self.history.snapshot("after", self.thread)
+        after = self.checked_history("after")
         require(prior == after, "history retention conflict")
         self.emit("released", {"history_retained": True})
 
     def assess(self):
         for thread in self.record["trial_threads"]:
-            require(("before", thread) in self.history.snapshots and ("after", thread) in self.history.snapshots,
-                    "independent before/after history missing")
+            require(all((phase, thread) in self.history.snapshots
+                        for phase in ("first", "refused", "settled", "after")),
+                    "independent history checkpoints missing")
         result = assess_run(self.record, self.history.read)
         if self.halted:
             result["verdict"] = "HOLD"

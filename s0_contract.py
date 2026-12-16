@@ -134,17 +134,24 @@ def assess_run(record, read_history):
     try:
         threads = record["trial_threads"]
         require(isinstance(threads, list) and threads and len(set(threads)) == len(threads), "trial threads")
+        after_first = record.get("history_mode") == "after_first"
         before, after = {}, {}
+        checkpoints = {}
         for thread in threads:
-            for phase, target in (("before", before), ("after", after)):
+            phases = ("first", "refused", "settled", "after") if after_first else ("before", "after")
+            for phase in phases:
+                target = checkpoints.setdefault(phase, {})
                 rows = paged(lambda c: read_history(phase, thread, c), "turns")
                 for row in rows:
                     require(row["thread"] == thread and isinstance(row["turn"], str), "history correlation")
                     pair = (thread, row["turn"])
-                    if phase == "after" and pair not in before and row.get("started") is True:
+                    if (after_first or phase == "after" and pair not in checkpoints.get("before", {})) \
+                            and row.get("started") is True:
                         starts.add(pair)
                     require(pair not in target or target[pair] == row, "conflicting history")
                     target[pair] = row
+        before = checkpoints["first" if after_first else "before"]
+        after = checkpoints["after"]
         events, ids = [], {}
         envelope = {"id", "occurred_at", "source", "severity", "type", "category", "issue", "dt", "attempt",
                     "session", "workflow", "role", "thread", "turn", "assignment", "payload"}
@@ -188,6 +195,20 @@ def assess_run(record, read_history):
             expected.append((thread, req["turn"]))
         require(len(set(expected)) == 2 and starts == set(expected), "actual start count")
         require(set(before) <= set(after), "lost prior history")
+        if after_first:
+            require(set(before) == {expected[0]} and set(after) == set(expected)
+                    and before[expected[0]] == after[expected[0]]
+                    and checkpoints["refused"] == before and checkpoints["settled"] == after,
+                    "real-turn history checkpoint conflict")
+            refusal = record["refusal"]
+            request = refusal["request"]
+            require(request["thread"] == thread and request["assignment"] == first["assignment"]
+                    and request["role"] == "QA" and request["model"] == MODEL
+                    and request["effort"] == "unsupported"
+                    and refusal["accepted"] is False and refusal["dispatches"] == 0
+                    and refusal["dispatch_count_before"] == refusal["dispatch_count_after"] == 1
+                    and refusal["start_events_before"] == refusal["start_events_after"] == [list(expected[0])],
+                    "unsupported-pair refusal evidence")
         require(not record["interventions"] and not record["reroutes"], "intervention or unresolved reroute")
         require(events, "missing events")
         require(not any(e["type"] == "error" for e in events), "observer error")

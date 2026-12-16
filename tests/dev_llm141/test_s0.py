@@ -212,6 +212,8 @@ class ClientTests(unittest.TestCase):
         self.client.observe({"method": "item/completed", "params": {"threadId": "native-thread", "turnId": "native-1",
                              "item": {"type": "agentMessage", "id": "count", "text": '{"count":2}'}}})
         self.complete("native-1", "completed"); self.idle()
+        # Independently supplied server history after the real first turn.
+        self.rpc.history = [{"id": "native-1", "startedAt": 100, "status": "completed"}]
 
     def second(self):
         self.client.activate("assignment-two", resume=True); self.start_event("native-2")
