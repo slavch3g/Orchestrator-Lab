@@ -1,6 +1,6 @@
 # Delivery lifecycle — MVP design
 
-**Status:** Six founder-approved design decisions, 15 December 2026. Artifact pending final acceptance. Planning only; no implementation, merge or deployment authorized.
+**Status:** Design approved and accepted by the founder, 16 December 2026 (LLM-125 complete). Planning only; no implementation, merge or deployment authorized.
 
 **Authority:** [LLM-125](https://linear.app/ai-reference-library/issue/LLM-125), [living MVP design](Orchestrator%20MVP%20Design.md), [DT](../governance/DT.md), [PLAN](../roles/PLAN.md), [Daemon Design](Daemon%20Design.md), [Control Plane Design](Control%20Plane%20Design.md). Approved decisions govern; implementation-specific examples below are proposals unless already approved.
 
