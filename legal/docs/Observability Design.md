@@ -1,6 +1,6 @@
 # Observability, LOG/RETRO and health — MVP design
 
-**Status:** Seven founder-approved design decisions and reporting amendments, 16 December 2026. Artifact pending final acceptance. Planning only; no implementation or deployment authorized.
+**Status:** Design approved and accepted by the founder, 16 December 2026 (LLM-126 complete). Planning only; no implementation or deployment authorized.
 
 **Authority:** [LLM-126](https://linear.app/ai-reference-library/issue/LLM-126), [MVP design](Orchestrator%20MVP%20Design.md), [Daemon Design](Daemon%20Design.md), [Control Plane Design](Control%20Plane%20Design.md), [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md), [LOG](../roles/LOG.md), [RETRO](../roles/RETRO.md). Concrete wire schemas, examples and metric definitions below are implementation proposals unless explicitly approved.
 
