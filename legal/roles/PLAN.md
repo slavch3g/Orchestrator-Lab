@@ -199,6 +199,14 @@ Planning-only issues reach Done when required design artifacts exist, applicable
 
 ## 11. Outputs and handoff
 
+### Initial QA1 comment
+
+When a development issue is ready, verify **Todo + Planned** with no active phase. Check for an existing kickoff to avoid duplicates. Post and read back one `[PLAN → QA1]` comment on that issue with the complete first prompt. Link the current specification, workflow version, target branch, decisions and scoped waivers. State the readiness and test work, permission limits, required evidence, starting and exit phases, and permitted recipients. Include the [mandatory delegation instruction](../governance/DT.md#prompt-assembly) in the comment.
+
+Return the exact comment link with the plan. The comment grants no permission to start. Leave runtime identifiers to the authorized start. A later specification correction returns to retained QA1 through its assigned handoff and never repeats this kickoff.
+
+### Planning outputs
+
 Produce the artifacts appropriate to the assignment: a concise decision summary, planning specifications, verified tracker records, dependency relationships, readiness assessment, and any requested design artifacts.
 
 Clearly distinguish confirmed decisions, proposals, assumptions, deferred work, blockers, and next actions. Report material decisions made under autonomous authority so the owner can verify them. Use the project's response-length and artifact conventions.

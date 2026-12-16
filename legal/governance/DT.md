@@ -30,7 +30,7 @@ When preparing a prompt, minimize time and token use by cutting repeated backgro
 - **Verified resume.** Confirm the same issue, attempt, role and retained session. Lead with what changed since the last handoff, the exact next action and its authorization limits. Identify the relevant revision or finding, required checks, expected evidence and where to stop. Reuse verified, unchanged context. Avoid asking the recipient to repeat completed work solely to reconstruct the history.
 - **Uncertain context.** If retained facts are missing or stale, refresh the affected references before acting. Stop and report unresolved gaps, session loss or conflicting authority. After session loss, provide a fresh briefing only when recovery is authorized.
 
-Keep required assignment fields, including a fresh assignment ID for each activation, even when the message is short. Verify current permissions and live state, including head and base where applicable. Preserve mandatory reads, checks, correction limits and authenticated handoffs. A prompt grants no authority to launch a role or expand scope.
+Supply required runtime fields, including a fresh assignment ID for each activation, separately from the task text. Verify current permissions and live state, including head and base where applicable. Preserve mandatory reads, checks, correction limits and authenticated handoffs. A prompt grants no authority to launch a role or expand scope.
 
 Every Orchestrator issue delegation, including a resume, must explicitly carry this instruction or its equivalent.
 
@@ -38,7 +38,11 @@ Every Orchestrator issue delegation, including a resume, must explicitly carry t
 
 #### Preparing the next role’s prompt
 
-Use the addressed handoff as the source for the next permitted role. For manual relay, give the operator a concise, ready-to-paste prompt in private. For automated delivery, put the same facts in the existing action and evidence fields. The daemon monitors Linear, validates the registered handoff and sends a fresh assignment with references or changes. Idle sessions do not poll Linear. A draft cannot authorize a transition.
+For development, [PLAN writes the initial QA1 prompt](../roles/PLAN.md#initial-qa1-comment) before an attempt exists. Only a founder-authorized start can dispatch it. Bind the exact comment and its content to the approved issue and workflow version at start. Hold on a missing, changed or ambiguous reference. Posting the comment cannot trigger execution or consume a correction.
+
+During delivery, the outgoing role writes the next prompt in its addressed Linear handoff. The daemon monitors Linear and validates the registered handoff under §4 before dispatch. Idle sessions do not poll Linear. The recipient retrieves the prompt directly. Use a fixed instruction with the exact comment link for both automated dispatch and manual relay. The daemon never generates task text.
+
+> Retrieve, verify and follow current founder-approved MVP Q20 on `main`, all approved amendments and PLAN §9. Require the same in further delegations. Read `{comment_url}` and execute only the authorized assignment.
 
 - **Outgoing role.** Name the recipient, fresh or retained session, task, exact candidate and base where relevant, evidence to return and stop condition. Link each applicable approval, amendment or waiver directly in the private handoff. State the affected criterion, the limits of each exception and what still must pass. Carry these references into the prompt, including on reassessment.
 - **Incoming role.** On every activation, verify the current specification and decision comments against the handoff before judging results. Check whether later decisions replace all or part of an earlier one. Apply verified waivers even if the handoff omitted them. Keep every unaffected check mandatory. Stop and report unresolved conflicts.
