@@ -491,7 +491,11 @@ class ProbeClient:
         result = assess_run(self.record, self.history.read)
         if self.halted:
             result["verdict"] = "HOLD"
-        capture_event(result, self.sink)
+        try:
+            capture_event(result, self.sink)
+        except EvidenceSinkError:
+            self.halted = True
+            raise
         return result
 
 

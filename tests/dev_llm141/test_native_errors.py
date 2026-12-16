@@ -1,11 +1,12 @@
 """Offline native error regressions through the recording observer and assessor."""
 import json
+from copy import deepcopy
 from io import BytesIO
 from types import SimpleNamespace
 import unittest
 
 import test_s0
-from s0_contract import EvidenceError
+from s0_contract import EvidenceError, EvidenceSinkError
 from s0_client import StdioRPC
 
 
@@ -111,6 +112,47 @@ class NativeErrorTests(unittest.TestCase):
 
     def test_clean_interrupted_control_still_passes(self):
         self.assertEqual(self.finish()["verdict"], "PASS")
+
+    def failing_assessment_sink(self):
+        attempts = []
+        def sink(value):
+            attempts.append(value)
+            raise OSError("synthetic-private-prompt " + self.canary)
+        self.client.sink = sink
+        return attempts
+
+    def test_final_assessment_capture_failure_stays_hold_after_sink_restored(self):
+        self.assertEqual(self.finish()["verdict"], "PASS")
+        events = deepcopy(self.client.record["events"])
+        snapshots = deepcopy(self.client.history.snapshots)
+        attempts = self.failing_assessment_sink()
+        with self.assertRaises(EvidenceSinkError) as exc:
+            self.client.assess()
+        self.assertEqual(len(attempts), 1)
+        self.assertNotIn(self.canary, str(exc.exception) + json.dumps(attempts))
+        self.assertNotIn("synthetic-private-prompt", str(exc.exception))
+        start = len(self.h.sinks)
+        self.client.sink = self.h.sinks.append
+        self.assert_repeated_hold(start)
+        self.assertEqual(len(attempts), 1)  # Restoring capture never replays the failed write.
+        self.assertEqual(self.client.record["events"], events)
+        self.assertEqual(self.client.history.snapshots, snapshots)
+
+    def test_final_assessment_capture_stays_safe_while_sink_unavailable(self):
+        self.assertEqual(self.finish()["verdict"], "PASS")
+        attempts = self.failing_assessment_sink()
+        for index in range(2):
+            with self.assertRaises(EvidenceSinkError) as exc:
+                self.client.assess()  # Explicit diagnostics; no automatic retry.
+            self.assertEqual(len(attempts), index + 1)
+            self.assertNotIn(self.canary, str(exc.exception) + json.dumps(attempts))
+            self.assertNotIn("synthetic-private-prompt", str(exc.exception))
+        self.assertEqual(attempts[1]["verdict"], "HOLD")
+        self.assertTrue(self.client.halted)
+        self.assertFalse(self.client.ownership)
+        self.assertTrue(self.client.wait.settled)
+        self.client.sink = self.h.sinks.append
+        self.assert_repeated_hold(len(self.h.sinks))
 
     def fail_initial_error_capture(self, *, pump=False):
         calls = []
