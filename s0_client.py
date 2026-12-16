@@ -258,6 +258,7 @@ class ProbeClient:
                        "usage": None, "interventions": [], "reroutes": [], "output": {},
                        "history_mode": "after_first"}
         self._seen_notifications = {}
+        self._idle_turns, self._terminals = set(), {}
         self._creating = False
         self.rpc.handler = self.observe
 
@@ -352,9 +353,10 @@ class ProbeClient:
             pair = [self.thread, first["turn"]]
             starts = lambda: sorted({(e.get("thread"), e.get("turn"))
                                      for e in events if e["type"] == "started"})
-            require(events and events[-1]["type"] == "idle" and events[-1]["source"] == "runtime"
-                    and [events[-1]["thread"], events[-1]["turn"]] == pair
-                    and events[-1]["payload"].get("active_turn", "missing") is None
+            require(self.active is None and self.last_turn == first["turn"]
+                    and any(e["type"] == "idle" and e["source"] == "runtime"
+                            and [e["thread"], e["turn"]] == pair
+                            and e["payload"].get("active_turn", "missing") is None for e in events)
                     and starts() == [tuple(pair)]
                     and any(e["type"] == "terminal" and e["source"] == "runtime"
                             and [e["thread"], e["turn"]] == pair
@@ -486,12 +488,25 @@ class ProbeClient:
             self.pending = None
             self.emit("started", {"model": None, "effort": None, "settings_source": "runtime"}, source="runtime")
         elif method == "turn/completed":
-            require(p["turn"]["id"] == self.active, "terminal turn mismatch")
-            self.emit("terminal", {"state": p["turn"]["status"], "error": p["turn"].get("error")}, source="runtime")
-            self.last_turn, self.active = self.active, None
+            turn, state = p["turn"]["id"], p["turn"]["status"]
+            require(turn == (self.active or self.last_turn), "terminal turn mismatch")
+            require(state in ("completed", "interrupted", "failed"), "invalid terminal state")
+            if turn in self._terminals:
+                require(self._terminals[turn] == state, "conflicting terminal")
+                return
+            self.emit("terminal", {"state": state, "error": p["turn"].get("error")}, source="runtime", turn=turn)
+            self._terminals[turn] = state
+            if turn in self._idle_turns:
+                self.last_turn, self.active = turn, None
         elif method == "thread/status/changed" and p["status"]["type"] == "idle":
-            require(self.active is None, "premature idle")
-            self.emit("idle", {"active_turn": None}, source="runtime")
+            turn = self.active or self.last_turn
+            require(turn and p.get("turnId", turn) == turn, "idle turn mismatch")
+            if turn in self._idle_turns:
+                return
+            self.emit("idle", {"active_turn": None}, source="runtime", turn=turn)
+            self._idle_turns.add(turn)
+            if turn in self._terminals:
+                self.last_turn, self.active = turn, None
         elif method == "model/rerouted":
             self.record["reroutes"].append({"thread": p["threadId"], "turn": p["turnId"], "resolved_model": p["toModel"]})
             self.halted = True
@@ -527,17 +542,39 @@ class ProbeClient:
 
     def interrupt(self):
         self._live(settlement=True)
-        require(self.active and self.wait.request and not self.wait.settled, "no active waiting turn")
+        require(self.active and self.active not in self._idle_turns and self.active not in self._terminals
+                and self.wait.request and not self.wait.settled, "no active waiting turn")
         self.emit("interrupt_request", {"active": True})
         self.rpc.call("turn/interrupt", {"threadId": self.thread, "turnId": self.active})
         # Ack alone does not clear active, settle the tool, or end ownership.
+
+    def wait_stopped(self, timeout=30):
+        """Observe both stop signals under one finite deadline, without replay."""
+        self._live(settlement=True)
+        turn = self.active or self.last_turn
+        require(turn and not self.pending and 0 < timeout <= 30, "bounded observed turn required")
+        deadline = time.monotonic() + timeout
+        try:
+            while turn not in self._idle_turns or turn not in self._terminals:
+                remaining = deadline - time.monotonic()
+                require(remaining > 0, "missing stop signal; hold")
+                self.rpc.pump(remaining)
+        except EvidenceSinkError:
+            self.halted = True
+            raise
+        except Exception:
+            self.halted = True
+            raise EvidenceError("stop observation failed; hold") from None
 
     def release(self):
         self._live(settlement=True)
         require(self.active is None and self.wait.settled, "unsettled probe")
         events = self.record["events"]
-        require(events and events[-1]["type"] == "idle" and any(
+        require(any(e["type"] == "idle" and e["source"] == "runtime"
+                    and e["thread"] == self.thread and e["turn"] == self.last_turn
+                    and e["payload"].get("active_turn", "missing") is None for e in events) and any(
             e["type"] == "terminal" and e["turn"] == self.last_turn
+            and e["thread"] == self.thread and e["source"] == "runtime"
             and e["payload"]["state"] == "interrupted" for e in events), "missing confirmed stop")
         prior = self.checked_history("settled")
         self.ownership = False

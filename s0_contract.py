@@ -252,12 +252,13 @@ def assess_run(record, read_history):
             require(row["terminal"] == terminal and seq["terminal"]["source"] == "runtime", "terminal conflict")
             require(seq["idle"]["payload"].get("active_turn", "missing") is None, "false idle")
             require(seq["idle"]["source"] == "runtime", "idle origin")
-            require(_time(seq["started"]["occurred_at"]) <= _time(seq["terminal"]["occurred_at"])
-                    <= _time(seq["idle"]["occurred_at"]), "terminal ordering")
+            require(_time(seq["started"]["occurred_at"]) <= min(
+                _time(seq["terminal"]["occurred_at"]), _time(seq["idle"]["occurred_at"])), "stop before start")
             sequences.append(seq)
         first_seq, seq = sequences
         require(first_seq["terminal"]["payload"]["state"] == "completed", "first turn incomplete")
-        require(_time(first_seq["idle"]["occurred_at"]) <= _time(seq["started"]["occurred_at"]), "overlap")
+        require(max(_time(first_seq[k]["occurred_at"]) for k in ("terminal", "idle"))
+                <= _time(seq["started"]["occurred_at"]), "overlap")
         first_req = dispatch[0]
         for ref in ("issue", "role", "fixture"):
             require(any(r.get("reference") == ref and r.get("source") == "tool" and r.get("read_only") is True
@@ -281,11 +282,13 @@ def assess_run(record, read_history):
             return result
         require(terminal == "interrupted" and seq["interrupt_request"]["payload"].get("active") is True,
                 "unconfirmed interruption")
-        order = ["started", "wait_request", "interrupt_request", "terminal", "idle", "closed", "released"]
-        times = [_time(seq[k]["occurred_at"]) for k in order]
-        require(times == sorted(times), "stop ordering")
-        require(_time(seq["interrupt_request"]["occurred_at"]) <= _time(seq["action_settled"]["occurred_at"])
-                <= _time(seq["idle"]["occurred_at"]), "settlement ordering")
+        times = {k: _time(seq[k]["occurred_at"]) for k in (
+            "started", "wait_request", "interrupt_request", "terminal", "idle", "action_settled", "closed", "released")}
+        require(times["started"] <= times["wait_request"] <= times["interrupt_request"]
+                <= min(times["terminal"], times["idle"])
+                and max(times["terminal"], times["idle"], times["action_settled"])
+                <= times["closed"] <= times["released"], "stop ordering")
+        require(times["interrupt_request"] <= times["action_settled"], "settlement ordering")
         result["verdict"] = "PASS"
     except (EvidenceError, KeyError, TypeError, ValueError, OSError, IndexError):
         result["verdict"] = "HOLD"
