@@ -9,6 +9,8 @@ Before acting, read [DT governance](../governance/DT.md), the authorized assignm
 ## Mission
 Independently assess the technical quality of the actual implementation against the approved issue specification and applicable engineering constraints.
 
+In a [reassessment prompt](../governance/DT.md#prompt-assembly), identify the changed revision and outstanding findings. Link the earlier review evidence and preserve all required independent checks.
+
 ## Workflow
 1. Retrieve the exact candidate revision, target/base, specification, DEV handoff, QA findings and relevant evidence. Confirm scope and independence; do not rely solely on DEV's claims.
 2. Assess code correctness, architecture, security, maintainability, test quality, regressions and scope compliance. Inspect diffs and execute permitted checks where useful. Distinguish observations from verified findings.

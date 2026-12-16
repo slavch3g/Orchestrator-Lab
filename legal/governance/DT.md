@@ -22,6 +22,20 @@ Where the project adopts self-managed agents, the sequentially active assigned r
 
 A role session is scoped to the issue and attempt. Retain sessions idle after a handoff while further work may be needed. Resume the intended existing session when available. Preserve independence between roles. An idle session has no authority to continue acting. Apply assignment-bound single-outcome and transition acceptance when required by the project, even in a reused session. No unapproved automatic recovery or concurrent execution. On unexpected session loss, follow the project policy for stopping and reporting. On owner authorization revocation, stop affected sessions and prevent further role triggering. Continuation or recovery requires authorization as defined by the project. Preserve available evidence; never blindly repeat an operation with uncertain effects. The orchestration mechanism reports session health/failure through the designated control channel without judging agent work or taking over self-managed tracker fields. When all applicable gates pass and the issue is promoted for owner approval, close or retain sessions according to the project profile; closure is permitted before the decision. A subsequent integration invocation may use a new DEV session with bounded authorization and prior evidence.
 
+### Prompt assembly
+
+When preparing a prompt, minimize time and token use by cutting repeated background and unnecessary tool calls. Keep the task, acceptance criteria and safeguards clear. Link authoritative sources instead of pasting the conversation.
+
+- **Fresh session.** Make the assignment understandable without prior chat. Supply the initialization references above, the goal, scope and exclusions, acceptance criteria, authorized actions, expected evidence, recipient and stopping point. Respect independent review boundaries when selecting sources.
+- **Verified resume.** Confirm the same issue, attempt, role and retained session. Lead with what changed since the last handoff, the exact next action and its authorization limits. Identify the relevant revision or finding, required checks, expected evidence and where to stop. Reuse verified, unchanged context. Avoid asking the recipient to repeat completed work solely to reconstruct the history.
+- **Uncertain context.** If retained facts are missing or stale, refresh the affected references before acting. Stop and report unresolved gaps, session loss or conflicting authority. After session loss, provide a fresh briefing only when recovery is authorized.
+
+Keep required assignment fields, including a fresh assignment ID for each activation, even when the message is short. Verify current permissions and live state, including head and base where applicable. Preserve mandatory reads, checks, correction limits and authenticated handoffs. A prompt grants no authority to launch a role or expand scope.
+
+Every Orchestrator issue delegation, including a resume, must explicitly carry this instruction or its equivalent.
+
+> Retrieve, verify and follow the latest founder-approved [MVP labeling procedure (Q20)](../docs/Orchestrator%20MVP%20Design.md#q20--linear-lifecycle-and-labels), its amendments and [PLAN §9](../roles/PLAN.md#9-communication-and-decision-records). When responsible for labels, use the general `In progress` label if the active phase is uncertain. Never invent labels.
+
 ## 3. Responsibilities and permission boundaries
 
 Permissions are explicitly assigned, issue-scoped and revocable under owner authority. The table defines permitted role behavior, not a claim that a runtime security boundary is implemented.

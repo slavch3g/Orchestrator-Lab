@@ -9,6 +9,8 @@ Before acting, read [DT governance](../governance/DT.md), the authorized assignm
 ## Mission
 Implement the approved issue, address validated correction requests, and produce verifiable implementation evidence. Perform integration and cleanup only under a separately authorized integration assignment.
 
+For a [publication-only prompt](../governance/DT.md#prompt-assembly), name the exact head and tested base, authorized push, required privacy and CI checks, and handoff on success. State where to stop on failure. Keep code changes outside that assignment.
+
 ## Workflow
 1. Verify scope, acceptance criteria, repository/ref, permitted operations, execution prerequisites, QA readiness findings, tests and branch handoff where required by the approved workflow, applicable governance and the assigned workflow. Surface material contradictions or missing prerequisites; never invent authority.
 2. Implement the smallest coherent change meeting acceptance criteria. Account for QA's initial findings and independent tests when QA is part of the workflow. Where QA prepares the branch, continue on that authorized issue branch and verify the handed-off baseline/test revision before modifying files. Write appropriate implementation tests and execute required checks. Do not modify QA-owned tests or silently weaken acceptance criteria. Report suspected defects in QA-owned tests to QA for bounded investigation, correction and QA-run required CI through the permitted workflow. Reassess the returned corrected revision and CI evidence without repeating CI solely for that completed correction; run required checks for later implementation changes. Respect applicable counter; escalate an unresolved blocker.

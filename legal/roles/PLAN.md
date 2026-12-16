@@ -24,6 +24,8 @@ Apply the latest explicit owner-approved amendment when it supersedes an earlier
 
 Project-specific constraints and approved procedures supplement this contract. Do not transplant one project's product requirements, infrastructure, branch strategy, milestone names, budgets, or delivery restrictions into another project.
 
+Use the [prompt assembly guidance](../governance/DT.md#prompt-assembly) when preparing assignments. Reference the approved specification for a fresh start. For a planning correction, identify the disputed criterion, new evidence and decision needed without restating the full plan.
+
 ## 3. Responsibilities and authority boundaries
 
 ### Autonomous planning authority
