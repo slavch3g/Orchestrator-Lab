@@ -51,7 +51,7 @@ These are proposed adapter mappings, not additional founder decisions or tested 
 
 Structured Linear comments: sender/recipient role, DT/attempt/session IDs, outcome, requested action, evidence references; correlate with issue and actual assignment. Authenticated identity binding must not rely solely on text claiming a role or session. Deduplicate accepted handoffs and do not replay uncertain operations. Agents decide outcomes, apply approved labels before handoff and relinquish lifecycle ownership while idle. LLM-123 defines the authentication model. LLM-125 approves the active agent posting a structured Linear comment then registering its actual ID/content hash using its session credential. Route only matching authenticated, permitted, nonduplicate handoffs. See [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md). Verify actual session credential binding in M2.
 
-Receive app-server events and forward sanitized activity/duration, model/reasoning, available token usage, command/tool calls/errors, transitions and agent outputs to Railway/PostgreSQL. Exclude secrets before transmission/persistence. LOG/RETRO analyze on demand. No direct file tailing or extra continuous LLM logger. LLM-126 defines correlation, event taxonomy, coverage/retention, redaction and reporting.
+Receive app-server events and forward sanitized activity/duration, model/reasoning, available token usage, command/tool calls/errors, transitions and agent outputs to Railway/PostgreSQL. Exclude secrets before transmission/persistence. Use the approved six-category event envelope and secret redaction in [Observability Design](Observability%20Design.md). No direct file tailing, offline telemetry buffer/replay or extra continuous LLM logger. Retain sanitized data during MVP. On verified merge/cleanup and Done, close the integration DEV session and run separate LOG then RETRO sessions sequentially. Both publish reports as issue comments and persist centrally without modifying delivery labels; both remain available on demand. Trigger RETRO using the current LOG report. Interactive ChatGPT reporting does not require the daemon to run the role.
 
 ## 6. Failure behavior
 
@@ -64,14 +64,14 @@ Receive app-server events and forward sanitized activity/duration, model/reasoni
 | Uncertain side effects | Stop and report; never blindly repeat |
 | Time/credit estimate exceeded | No automatic interruption |
 
-No automatic restart, recovery or replay. A lost connection may prevent immediate reporting or delivery of a stop command; exact detection, acknowledgment, expiry and evidence preservation must be designed with LLM-123/126. Do not claim disconnected execution is remotely stoppable.
+No automatic restart, recovery or replay. A lost connection may prevent immediate reporting or delivery of a stop command; respect the LLM-123 expiry/authorization contract and LLM-126 accepted missing telemetry on connectivity loss. Preserve already persisted/available evidence; no buffering or replay in MVP. Report gaps without treating them as zero usage. Do not claim disconnected execution is remotely stoppable.
 
 ## 7. Remaining validation and dependencies
 
 - LLM-123: approved HTTP/auth, command states/expiry, service layout, core persistence and candidate approval/identity binding. See [Control Plane Design](Control%20Plane%20Design.md); implementation validation remains.
 - LLM-125: approved addressed outcomes, authenticated registration, sequential handoff, self-managed status/label semantics; see [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md).
-- LLM-126: telemetry redaction, event coverage, retention and reports.
+- LLM-126: approved event/redaction/retention policy, automatic and interactive reporting, and health-only dashboard; see [Observability Design](Observability%20Design.md). Exact event coverage and runtime interfaces require M2 validation.
 - Feasibility: verify installed app-server initialization, persistent independent threads, model/reasoning support, agent artifact access, event fields/coverage, interruption/close behavior and safe handling of uncertain RPC effects. No live trial conducted.
 - LLM-127: incorporate positive/negative acceptance tests and incremental build sequencing. Automatic restart/reconciliation remains LLM-119; offline queue LLM-128.
 
-Founder accepted the completed planning artifact. LLM-123 defines the control-plane design; remaining transition and telemetry details belong to LLM-125/126; local feasibility and capability checks remain prerequisites for M2 implementation planning and verification (LLM-129). No application code or infrastructure changed.
+Founder accepted the completed planning artifact. LLM-123 defines the control-plane design; LLM-125/126 define delivery transitions and observability; local feasibility and capability checks remain prerequisites for M2 implementation planning and verification (LLM-129). No application code or infrastructure changed.

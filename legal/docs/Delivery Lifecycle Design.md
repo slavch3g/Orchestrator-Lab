@@ -39,12 +39,14 @@ flowchart TD
  G -->|Reject with feedback and new authorization| A
  G -->|Hold or reject| B
  I -->|Verified integration and cleanup| E[Done]
+ E -->|Verified DEV merge and cleanup only| LG[Separate LOG report]
+ LG -->|Current LOG report| RT[Separate RETRO report]
  I -->|Failure or uncertainty| B
  N -->|Specified gates and approvals passed| E
  N -->|Blocking finding| B
 ```
 
-PLAN supplies the actual issue-specific flow, required roles, allowed transitions and acceptance criteria. The diagram is an example of development with mandatory QA readiness and final verification, REV when required. For non-development, respect any applicable approvals/integration; no automatic completion from merely a role exit. No mandatory SUP; optional exceptions only. LOG/RETRO remain on demand.
+PLAN supplies the actual issue-specific flow, required roles, allowed transitions and acceptance criteria. The diagram is an example of development with mandatory QA readiness and final verification, REV when required. For non-development, respect any applicable approvals/integration; no automatic completion from merely a role exit. No mandatory SUP; optional exceptions only. LLM-126 adds automatic post-merge/cleanup LOG then RETRO in separate sequential sessions, after Done. Both remain available on demand. Reporting failures do not change delivery state or labels.
 
 ## 3. Authenticated handoff
 
@@ -119,10 +121,11 @@ sequenceDiagram
  V->>V: Recheck, squash merge, synchronize target, clean branches
  V->>L: Verified Done and final evidence
  V->>R: Register completion handoff
+ D->>D: Close integration DEV; start separate LOG then RETRO after Done
 ```
 
 Owner rejection with feedback starts a new attempt only upon explicit authorization; fresh counters belong to that attempt. Rejection without further work remains blocked. No automatic replay, recovery or unapproved merge/deploy.
 
 ## 7. Validation ownership
 
-LLM-126 specifies event/report evidence and health UI. LLM-127 defines acceptance demonstrations and M2 sequencing. M2 PLAN specifies wire serialization/hash, atomic acceptance/idempotency, exact Git/CI checks, safe branch cleanup and review/approval verification for each delivery issue. No runtime proof claimed. This artifact records the six approved design decisions; candidate implementation mechanics remain subject to testing and applicable founder decisions.
+LLM-126 specifies event/report evidence, automatic LOG then RETRO after successful merge/cleanup and Done, interactive reporting and health UI. See [Observability Design](Observability%20Design.md). Do not retain delivery sessions or alter issue status/labels for reporting. LLM-127 defines acceptance demonstrations and M2 sequencing. M2 PLAN specifies wire serialization/hash, atomic acceptance/idempotency, exact Git/CI checks, safe branch cleanup and review/approval verification for each delivery issue. No runtime proof claimed. This artifact records the six approved design decisions; candidate implementation mechanics remain subject to testing and applicable founder decisions.

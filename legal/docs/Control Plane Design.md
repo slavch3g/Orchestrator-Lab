@@ -38,7 +38,7 @@ Approved names and purposes below. Inputs/outputs are a **proposed logical contr
 | request_report | LOG/RETRO, issue/attempt/scope, idempotency key | report request/command reference |
 | get_report | report ID or issue/attempt/type | stored report, evidence, creation time and version |
 
-No merge authorization inferred from a status or a comment. A rejection with actionable feedback requires explicit authorization of a new attempt; no automatic retry. Tool success denotes accepted/completed control operation, not issue completion. LOG publication to Linear remains explicit founder request.
+No merge authorization inferred from a status or a comment. A rejection with actionable feedback requires explicit authorization of a new attempt; no automatic retry. Tool success denotes accepted/completed control operation, not issue completion. Under LLM-126, automatic post-cleanup LOG then RETRO each publish issue report comments and persist centrally; both are also available on demand or directly in ChatGPT. Report operations never change delivery labels/status.
 
 ## 3. REST and health interface
 
@@ -106,7 +106,7 @@ No offline queue or automatic replay. Persist command ID, idempotency key, type,
 | Offline threshold | 45 s |
 | Pending expiry | 45 s |
 
-Configurable; server time used for validity. Reject commands to unavailable daemon; expire unaccepted commands, retain records. A successful heartbeat does not prove issue success. On Railway connectivity loss allow current turn to finish, prohibit further triggers until explicit founder reauthorization. Stop/revocation interrupts when received; if disconnected, remote stop cannot be guaranteed or acknowledged until connectivity is restored. No automatic recovery, queue/replay, or time/credit interruption. Preserve available evidence; exact transient evidence handling belongs to LLM-126. Reconnection for reporting/health is not authorization to resume work.
+Configurable; server time used for validity. Reject commands to unavailable daemon; expire unaccepted commands, retain records. A successful heartbeat does not prove issue success. On Railway connectivity loss allow current turn to finish, prohibit further triggers until explicit founder reauthorization. Stop/revocation interrupts when received; if disconnected, remote stop cannot be guaranteed or acknowledged until connectivity is restored. No automatic recovery, queue/replay, or time/credit interruption. Preserve already persisted/available evidence; missing telemetry during disconnection is accepted for MVP, with no telemetry buffering or replay (M3 LLM-134). Reconnection for reporting/health is not authorization to resume work.
 
 ## 7. Persistence — logical data model
 
@@ -119,7 +119,7 @@ Eight approved core entities; fields below are candidate minimum schema, not DDL
 | sessions | id, attempt_id, role, app-server thread ID, bootstrap references, model/reasoning, logical state, credential reference (not secret), timestamps |
 | commands | id, attempt_id where applicable, daemon_id, type, authorization/approval ref, idempotency key, payload, state, expiry, timestamps, result/evidence |
 | approvals | id, founder identity, dt/attempt, action/target/revision binding, decision/revocation, timestamps |
-| events | id, correlation IDs, kind, source, occurred/received times, sanitized JSONB payload, evidence refs |
+| events | id, category/type, severity, correlation IDs, source, occurred/received times, sanitized JSONB payload, evidence refs |
 | reports | id, issue/attempt, LOG/RETRO type, version, author, timestamps, Markdown TEXT, metrics JSONB, source refs |
 | daemons | id, authenticated identity reference, health, last heartbeat, current assignment, connection state |
 
@@ -128,7 +128,7 @@ Relationship: DT 1:N attempts; attempt 1:N sessions/commands/approvals/events; d
 ## 8. Validation and unresolved technical details
 
 - LLM-125: approved authenticated comment-ID/content-hash binding and delivery transitions/evidence gates; see [Delivery Lifecycle Design](Delivery%20Lifecycle%20Design.md). Implementation verification remains.
-- LLM-126: detailed event/report schemas, redaction/retention, health UI.
+- LLM-126: approved event/report envelopes, redaction/retention, health UI and automatic post-delivery reporting; see [Observability Design](Observability%20Design.md). Interactive LOG/RETRO need authorized MCP evidence retrieval and report persistence, not just get_report. Exact role-facing MCP schemas are M2 proposals; preserve the eight approved founder-facing tool names.
 - LLM-127: demonstrate positive/negative authorization, expired/duplicate commands, stop/connection loss, explicit resume, evidence and reports.
 - M2 PLAN: specify API schemas, migrations, auth provisioning, tests and installed app-server capability verification. Verify OAuth integration and runtime credential delivery; no direct deployment or access changes performed. Candidate route names, columns and transaction mechanics are proposals for implementation, not separate founder-approved design decisions.
 
