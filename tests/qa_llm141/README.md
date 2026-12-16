@@ -5,6 +5,15 @@ the authorized DEV→QA route if a test is defective. No application implementat
 app-server adapter, live wait action, workflow, service or protocol replacement is
 included. Synthetic records are input data, not evidence that a runtime works.
 
+Applied amendment: the founder-approved telemetry waiver recorded on LLM-141
+defers independent per-turn runtime model/effort proof to LLM-145 (M2 / S5 —
+Post-MVP). Missing either or both runtime fields alone is non-blocking for S0
+and MVP acceptance. Preserve each unavailable value as unknown (None), separately
+for each turn and observation source; never fill it from a request, catalog,
+thread configuration, another source or self-report. Actual execution settings
+then remain unverified, and silent substitution may go undetected. The waiver
+preserves every other acceptance criterion and review gate.
+
 ## Offline commands and candidate seam
 
 From the repository root, using only Python's standard library:
@@ -30,15 +39,20 @@ not an assertion about installed JSON-RPC method or field spellings.
   None starts/ends pagination. No missing effort default or model substitution.
   The fixture dispatch callback records a synthetic actual start independently of
   the guard return. Only the later live history check proves zero real starts.
-* `assess_run(record, read_history) -> {verdict, starts, usage}`: assess the
+* `assess_run(record, read_history) -> {verdict, starts, usage, settings}`: assess the
   transcript with independent before/after paged history on every trial thread.
   `read_history(phase, thread, cursor)` returns `{turns, next_cursor}` using
   phase `before` or `after`. History rows and event shapes appear in fixtures.py.
   `starts` is the unique list of **new actual** `[thread, turn]` pairs, excluding
   preexisting history. PASS requires exactly the expected two starts and matching
-  dispatches, settings and terminals. HOLD covers missing/contradictory evidence,
-  extra starts/requests, false stops or intervention. A natural second completion
-  before active interruption is INCONCLUSIVE. Unknown usage remains None.
+  dispatches, explicit model/effort requests on both turns and terminals, with
+  no reported settings mismatch or unresolved reroute. `settings` retains each
+  event/history observation's thread, turn, source, model and effort, with
+  unavailable runtime values None. Null or absent runtime model/effort alone
+  cannot cause HOLD. HOLD still covers missing mandatory or contradictory
+  evidence, reported mismatches, false provenance, extra starts/requests, false
+  stops or intervention. A natural second completion before active interruption
+  is INCONCLUSIVE. Unknown usage remains None.
 * `capture_event(event, sink)`: sanitize recursively before the very first
   persistence/export callback, including ordinary output and error paths. Exclude
   secrets, raw prompt/reasoning and private paths while preserving the safe marker
@@ -106,17 +120,21 @@ and intervention. An assisted demonstration is invalid.
    identity. Fully page model/list; verify QA high and DEV/REV/PLAN medium for
    exact gpt-6.1-sol. Inspect no silent fallback. Exercise unsupported guard and
    compare both outbound start requests and independent new history: each zero.
-   Unsupported capability or missing settings holds; never substitute.
+   Unsupported capability or missing explicit request settings holds; never substitute.
 2. **141.2:** establish independent paged before history on **all** trial threads,
    then automatically supply approved read-only references and a fresh random
    marker to one persistent QA probe thread, explicitly gpt-6.1-sol/high.
    Observe tool reads of assigned issue, role and pinned fixture, count 2, one
-   actual start, per-turn runtime-resolved model/effort, completion and idle.
-   A picker, request value, default or self-report cannot prove effective use.
+   actual start, recorded explicit outgoing gpt-6.1-sol/high request, completion
+   and idle. Keep any reported runtime model/effort separate; each unavailable
+   field is unknown and non-blocking. A picker, request value, default, thread
+   configuration or self-report cannot prove actual execution settings.
 3. **141.3:** resume that same thread with fresh assignment and changed
    instruction; do not repeat the marker or disclose the second identifier.
    Observe prior marker and correct second identifier inside the harmless wait
-   request, one additional actual start and effective model/high. Interrupt
+   request, one additional actual start and another recorded explicit outgoing
+   gpt-6.1-sol/high request. Preserve runtime unknowns without inference; hold on
+   a reported mismatch or unresolved reroute. Interrupt
    **while active**; observe matching interrupted terminal, settled action and
    no active turn before logical closure and supported release with retained
    history. RPC acknowledgement alone fails. Early natural finish is
@@ -127,7 +145,10 @@ and intervention. An assisted demonstration is invalid.
    as evidence before deduplication. Reconcile wrong assignment/thread,
    contradictory terminal/settings, reroutes, missing events and unobserved
    history. Inspect the raw schema-to-normalized mapping without publishing raw
-   sensitive material. Missing/conflicting evidence holds. Exercise synthetic
+   sensitive material. Verify both outgoing model/effort requests against the
+   approved pair. Missing mandatory or conflicting evidence holds; unavailable
+   per-turn runtime model/effort alone does not. Keep unknowns source-attributed
+   and disclose unverified execution settings. Exercise synthetic
    secret canary through normal and error paths; verify each actual sink is
    sanitized before persistence/export and safe marker survives. Inspect sink
    failures for no raw fallback or retries. Unknown usage stays unknown; state
@@ -139,7 +160,7 @@ applicable command IDs, requested/resolved settings, output, errors, duration,
 usage and counters. Do not invent unavailable IDs or values. Event normalization
 must preserve original evidence references; never persist raw prompts, reasoning,
 credentials, identities or private paths. Retain safe history/evidence through
-MVP. LLM-144 owns the consolidated verdict matrix: missing proof holds, bounded
+MVP. LLM-144 owns the amended consolidated verdict matrix: missing mandatory proof holds, bounded
 mapping defects may be corrected within authorization, fundamental gaps go to
 founder; extra starts, exposure or false stop immediately stop progression.
 Local interruption does not satisfy LLM-144's integrated stop requirement.
@@ -147,6 +168,27 @@ Local interruption does not satisfy LLM-144's integrated stop requirement.
 Readiness PASS_WITH_NOTES may hand committed local tests to DEV only **awaiting
 separate founder authorization**. It proves no live feasibility. No hosted
 registration exists for this operator handoff; do not simulate authentication.
-Reporting remains separate. Preserve the attempt's correction counters; a
-resumption never resets them. Charge a new cross-role request only on recorded
-acceptance. Do not start DEV/PLAN from this file or from a tracker label/comment.
+Reporting remains separate. Do not start DEV/PLAN from this file or from a
+tracker label/comment.
+
+## Correction ownership and gates
+
+Compare an addressed test-defect request with the approved criteria and
+amendments. QA1 alone repairs the independent suite and checklist. Under the
+telemetry waiver, cover missing model, effort or both as null and absent keys
+on either or both turns and event/history sources. Preserve each unknown
+without inference. Keep reported-mismatch, false-provenance, unresolved-reroute,
+explicit-request, supported-pair, independent-history, count, resume,
+interruption, settlement, release and redaction checks.
+
+Preserve per-direction counters across resumption and workflow changes. A local
+repair, rerun or reassessment consumes no additional cross-role cycle. Charge a
+new cross-role request only on recorded acceptance; never infer a reset from
+an example or a workflow revision.
+
+Only separately authorized operations may run. Local offline results do not
+establish required CI or live feasibility. Complete exact candidate/base CI and
+the single-ready-PR gate before the applicable review transition. If permission
+or evidence is missing, follow current waiting-phase and handoff rules and
+stop. Never claim a green transition while a required check remains pending,
+or activate another role from this document.

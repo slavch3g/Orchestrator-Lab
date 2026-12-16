@@ -277,18 +277,76 @@ class CandidateChecks(unittest.TestCase):
                     tail["turns"][0][change] = "contradiction"
                 self.held(pages=pages)
 
-    def test_141_4_requested_values_are_not_runtime_settings(self):
-        for key, value in (("model", None), ("effort", None), ("model", "substitute"),
-                           ("effort", "medium"), ("settings_source", "request"),
+    def test_141_4_unknown_runtime_settings_are_nonblocking_and_not_inferred(self):
+        # Founder waiver 9566268f: missing runtime telemetry is unknown, even
+        # when the request or the other observation source reports a value.
+        for layers in (("event",), ("history",), ("event", "history")):
+            for turns in (("t1",), ("t2",), ("t1", "t2")):
+                for fields in (("model",), ("effort",), ("model", "effort")):
+                    for omit in (False, True):
+                        with self.subTest(layers=layers, turns=turns, fields=fields, absent=omit):
+                            r, pages = record(), history_pages()
+                            for turn, index, cursor in (("t1", 0, None), ("t2", 3, "last")):
+                                if turn not in turns:
+                                    continue
+                                rows = {"event": r["events"][index]["payload"],
+                                        "history": pages[("after", cursor)]["turns"][0]}
+                                for layer in layers:
+                                    for field in fields:
+                                        if omit:
+                                            del rows[layer][field]
+                                        else:
+                                            rows[layer][field] = None
+                            result, _ = self.assess(r, pages)
+                            self.assertEqual(result["verdict"], "PASS")
+                            self.assertEqual(sorted(map(tuple, result["starts"])),
+                                             [("trial-q", "t1"), ("trial-q", "t2")])
+                            self.assertIsNone(result["usage"])
+                            expected = {
+                                ("trial-q", turn, layer): {
+                                    field: None if turn in turns and layer in layers and field in fields else value
+                                    for field, value in (("model", MODEL), ("effort", "high"))}
+                                for turn in ("t1", "t2") for layer in ("event", "history")}
+                            observations = result["settings"]
+                            self.assertEqual(len(observations), 4)
+                            self.assertEqual({(v["thread"], v["turn"], v["source"]):
+                                              {field: v[field] for field in ("model", "effort")}
+                                              for v in observations}, expected)
+
+    def test_141_4_reported_mismatch_false_provenance_and_reroute_hold(self):
+        for key, value in (("model", "substitute"), ("effort", "medium"), ("settings_source", "request"),
                            ("settings_source", "self_report")):
-            for index in (0, 3):
-                with self.subTest(key=key, index=index):
-                    r = record()
-                    r["events"][index]["payload"][key] = value
-                    self.held(r)
+            for turn, index, cursor in (("t1", 0, None), ("t2", 3, "last")):
+                for layer in ("event", "history"):
+                    for companion_unknown in (False, True):
+                        with self.subTest(key=key, turn=turn, layer=layer, unknown=companion_unknown):
+                            r, pages = record(), history_pages()
+                            row = (r["events"][index]["payload"] if layer == "event"
+                                   else pages[("after", cursor)]["turns"][0])
+                            if companion_unknown:
+                                row["effort" if key == "model" else "model"] = None
+                            row[key] = value
+                            self.held(r, pages)
         r = record()
         r["reroutes"] = [{"thread": "trial-q", "turn": "t2", "resolved_model": "substitute"}]
         self.held(r)
+
+    def test_141_4_explicit_requests_remain_required_when_runtime_unknown(self):
+        for index in (0, 1):
+            for field in ("model", "effort"):
+                for change in ("absent", "null", "mismatch"):
+                    with self.subTest(index=index, field=field, change=change):
+                        r, pages = record(), history_pages()
+                        for event in r["events"]:
+                            if event["type"] == "started":
+                                event["payload"].update(model=None, effort=None)
+                        for cursor in (None, "last"):
+                            pages[("after", cursor)]["turns"][0].update(model=None, effort=None)
+                        if change == "absent":
+                            del r["dispatch"][index][field]
+                        else:
+                            r["dispatch"][index][field] = None if change == "null" else "wrong"
+                        self.held(r, pages)
 
     def test_141_4_event_envelope_schema_and_correlation_required(self):
         for key in ("id", "occurred_at", "source", "severity", "type", "category", "issue", "dt", "attempt",
