@@ -131,6 +131,13 @@ def run(job, fixture):
     for step in job["steps"]:
         if "run" not in step:
             continue
+        if step.get("name") in {"Install pinned offline test and service dependencies",
+                                "Verify the disposable PostgreSQL service",
+                                "Run CI tooling regression checks"}:
+            # These Git/event simulations have no service container or package
+            # installation. Real PostgreSQL is mandatory in the separate suites
+            # and hosted job; assert its wiring below, never fake its results.
+            continue
         for key, value in step.get("env", {}).items():
             value = re.sub(r"\$\{\{\s*steps\.(\w+)\.outputs\.(\w+)\s*\}\}",
                            lambda match: outputs[match[1]][match[2]], str(value))
@@ -167,6 +174,18 @@ def main():
     assert {"opened","reopened","synchronize","edited"} <= set(events["pull_request"]["types"])
     assert doc["permissions"] == {"contents":"read"}
     job = doc["jobs"]["s0-contract"]
+    postgres = job["services"]["postgres"]
+    assert postgres["image"] == "postgres:17"
+    assert postgres["env"]["POSTGRES_DB"] == "s0_qa"
+    assert "pg_isready" in postgres["options"]
+    assert job["env"]["S0_QA_DISPOSABLE"] == "1"
+    assert job["env"]["S0_QA_DATABASE_URL"].endswith("/s0_qa")
+    install = next(s for s in job["steps"] if s.get("name") == "Install pinned offline test and service dependencies")
+    assert "-r requirements-s0.txt" in install["run"]
+    ready = next(s for s in job["steps"] if s.get("name") == "Verify the disposable PostgreSQL service")
+    assert "psycopg.connect" in ready["run"]
+    tooling = next(s for s in job["steps"] if s.get("name") == "Run CI tooling regression checks")
+    assert all(path in tooling["run"] for path in ("tools/test_check_publication.py", "tools/test_issue_ci.py"))
     checkout = next(s for s in job["steps"] if s.get("uses","").startswith("actions/checkout@"))
     assert checkout["with"]["fetch-depth"] == 0
     assert checkout["with"]["persist-credentials"] is False
