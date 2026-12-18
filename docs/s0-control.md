@@ -59,7 +59,10 @@ the consent row before health/command rows, making revocation and acceptance
 linearizable across independent clients. No Python lock substitutes for storage.
 
 Acceptance uses a conditional Pending-to-Running update with server time and
-expiry. A partial unique index prevents two Running commands in the isolated
+expiry. The service samples transition time after acquiring consent, daemon
+and command locks, then rechecks health and the command/token deadline. A
+lock-delayed expired claim commits Expired while refusing dispatch. A partial
+unique index prevents two Running commands in the isolated
 trial scope. Only the successful claimant receives its claim secret; storage
 keeps its digest, and result registration requires it. A duplicate claim cannot
 dispatch. A crash or lost claim response leaves Running, without a lease-based
@@ -73,6 +76,13 @@ poller; reconnection grants no automatic continuation. The service persists
 expiry even when a requested claim is refused. No offline queue or event replay
 is implemented. A dispatch failure may have started work, so it records an
 uncertain failure where possible and never retries.
+
+During a synchronous active turn, a separate daemon thread sends only health
+heartbeats, scheduled from the last successful heartbeat rather than turn start.
+It never claims or dispatches work. Heartbeat failure holds subsequent work while
+the current turn may settle; restored connectivity does not clear that hold.
+Identical native start notifications use native thread/turn correlation for
+deduplication in either RPC-response order. Conflicting starts still hold.
 
 ## Preparing the separately authorized live environment
 

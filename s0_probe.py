@@ -187,7 +187,9 @@ class ReadProbe:
         native_turn = p.get("turnId") or p.get("turn", {}).get("id")
         if native_turn is not None:
             require(self.turn in (None, native_turn), "extra runtime turn")
-        key = (self.turn, json.dumps(frame, sort_keys=True))
+        # Native correlation is stable before and after the start RPC response.
+        # Only notifications lacking a turn ID (notably idle) use current context.
+        key = (p["threadId"], native_turn or self.turn, json.dumps(frame, sort_keys=True))
         if "id" not in frame and key in self.seen:
             return
         self.seen[key] = True

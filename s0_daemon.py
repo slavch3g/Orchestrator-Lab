@@ -3,6 +3,7 @@
 from copy import deepcopy
 import json
 import ssl
+import threading
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -50,6 +51,7 @@ class Poller:
         self.held = False
         self.last_heartbeat = None
         self.active = None
+        self.heartbeat_wait = lambda stopped, seconds: stopped.wait(seconds)
 
     def call(self, method, path, body=None):
         response = self.request(method, path, json=body, bearer=self.token)
@@ -69,16 +71,47 @@ class Poller:
             raise UncertainDispatch("runtime event correlation conflict")
         self.call("POST", "/v1/events", {"events": [sanitize({**event, "id": str(uuid4())})]})
 
+    def heartbeat(self):
+        self.call("POST", "/v1/daemons/heartbeat", {"daemon": self.daemon})
+        self.last_heartbeat = self.clock()
+
+    def active_heartbeats(self, stopped):
+        # This thread reports health only; role dispatch stays on the calling
+        # thread. Failure holds future work while the current turn may finish.
+        try:
+            while not stopped.is_set():
+                # Claim/dispatch setup may already have consumed part of the
+                # heartbeat interval; do not restart its deadline at turn start.
+                remaining = max(0, min(15, 15 - (self.clock() - self.last_heartbeat)))
+                if self.heartbeat_wait(stopped, remaining):
+                    return
+                self.heartbeat()
+        except Exception:
+            self.held = True
+
+    def dispatch_with_health(self, command):
+        stopped = threading.Event()
+        worker = threading.Thread(target=self.active_heartbeats, args=(stopped,), daemon=True)
+        worker.start()
+        try:
+            if self.held:
+                raise UncertainDispatch("connectivity lost before dispatch")
+            return self.dispatch(deepcopy(command))
+        finally:
+            stopped.set()
+            worker.join()
+
     def poll_once(self, deliveries=None):
         if self.held:
             return
         try:
             now = self.clock()
             if self.last_heartbeat is None or now - self.last_heartbeat >= 15:
-                self.call("POST", "/v1/daemons/heartbeat", {"daemon": self.daemon})
-                self.last_heartbeat = now
+                self.heartbeat()
             commands = self.call("GET", "/v1/commands/pending")["commands"] if deliveries is None else deliveries
             for command_id in commands:
+                if self.held:
+                    break
                 accepted = self.call("POST", "/v1/commands/" + command_id + "/accept", {"daemon": self.daemon})
                 if accepted.get("accepted") is not True:
                     continue
@@ -86,7 +119,7 @@ class Poller:
                 self.active = command
                 self.emit(command, "dispatch", {"role": command["role"], "model": command["model"], "effort": command["effort"]})
                 try:
-                    result = self.dispatch(deepcopy(command))
+                    result = self.dispatch_with_health(command)
                 except Exception:
                     # The callback could have started before losing its result.
                     # Never redispatch, even on a later call or after renewed health.

@@ -128,6 +128,12 @@ class CommandService:
     def expire(self, conn, now):
         conn.execute("UPDATE commands SET state='Expired', updated_at=%s WHERE state='Pending' AND expires_at<=%s", (now, now))
 
+    def current_time(self):
+        now = self.clock()
+        if type(now) not in (int, float) or not math.isfinite(now):
+            raise Refused(503)
+        return now
+
     def event(self, conn, command, kind, now, payload=None, source="service", event_id=None):
         body = {"id": event_id or str(uuid4()), "time": now, "source": source,
                 "category": "authorization" if kind == "authorized" else "execution",
@@ -151,9 +157,7 @@ class CommandService:
         try:
             if tls is not True:
                 raise Refused(400, "TLS required")
-            now = self.clock()
-            if type(now) not in (int, float) or not math.isfinite(now):
-                raise Refused(503)
+            now = self.current_time()
             data = {} if json is None else json
             if not isinstance(data, dict):
                 raise Refused(400)
@@ -166,6 +170,10 @@ class CommandService:
             with self.connection() as conn:
                 # Consistent lock order also makes revocation/claim linearizable.
                 self.authorization(conn)
+                now = self.current_time()
+                if founder:
+                    # The verified token may have expired while consent was locked.
+                    founder_expiry = self.oauth(bearer, path.rsplit("/", 1)[1], now)["exp"]
                 self.expire(conn, now)
                 try:
                     with conn.transaction():
@@ -174,7 +182,8 @@ class CommandService:
                     # Preserve expiry even when the requested transition is denied.
                     response = {"status": exc.status, "body": {"error": exc.reason}}
                 else:
-                    response = {"status": 200, "body": result}
+                    expired_claim = path.endswith("/accept") and result.get("state") == "Expired"
+                    response = {"status": 410 if expired_claim else 200, "body": result}
             return response
         except Refused as exc:
             return {"status": exc.status, "body": {"error": exc.reason}}
@@ -264,6 +273,12 @@ class CommandService:
             old = self.command(conn, old["id"])
             return {"command": old["id"], "state": old["state"]}
         self.health(conn, now)
+        # Health acquisition can block too. Both rows are held at this point;
+        # recheck the token lifetime and health immediately before insertion.
+        now = self.current_time()
+        if founder_expiry <= now:
+            raise Refused(403)
+        self.health(conn, now)
         command = str(uuid4())
         row = conn.execute("""INSERT INTO commands
             (id,request_key,payload_digest,payload,attempt,session,assignment,state,created_at,expires_at,updated_at)
@@ -275,10 +290,18 @@ class CommandService:
         return {"command": command, "state": "Pending"}
 
     def accept(self, conn, command_id, now):
-        self.health(conn, now)
+        # Acquire every potentially blocking row lock before sampling transition
+        # time. Transaction-start or request-entry time cannot authorize a claim.
+        self.health(conn, now, required=False)
         row = self.command(conn, command_id)
+        now = self.current_time()
+        if row["state"] == "Pending" and row["expires_at"] <= now:
+            conn.execute("UPDATE commands SET state='Expired',updated_at=%s WHERE id=%s", (now, command_id))
+            # Commit this denial rather than rolling expiry back in the savepoint.
+            return {"accepted": False, "state": "Expired"}
         if row["state"] == "Expired":
-            raise Refused(410, "command expired")
+            return {"accepted": False, "state": "Expired"}
+        self.health(conn, now)
         if row["state"] != "Pending":
             return {"accepted": False, "state": row["state"]}
         if conn.execute("SELECT id FROM commands WHERE state='Running'").fetchone():
