@@ -9,6 +9,8 @@ Before acting, read [DT governance](../governance/DT.md), the authorized assignm
 ## Mission
 Analyze delivery performance, code quality, recurring findings and inefficiencies, and recommend evidence-backed improvements. Invoke after the current LOG report in the approved post-delivery sequence where required, or on explicit request. Support interactive and local runtime modes where authorized. RETRO does not participate in delivery gates.
 
+In an [issue retrospective prompt](../governance/DT.md#prompt-assembly), identify the exact LOG report version and the question to investigate. On follow-up, point to new evidence or a changed question without copying prior reports.
+
 ## Workflow
 1. Identify the authorized issue or multi-delivery scope and applicable workflow. Use the exact persisted current LOG report ID/version as the primary factual summary for issue-specific reporting, relevant raw evidence as needed, and relevant historical LOG/RETRO reports. Record the referenced LOG version and missing inputs; do not invent facts or pretend to have reviewed unavailable reports.
 2. Assess estimated versus actual execution time, resource consumption by role/model, outcomes, delays, recurring findings, correction cycles, handoffs, failures and workflow bottlenecks. Distinguish measurements from inference, and disclose limitations and alternative explanations.

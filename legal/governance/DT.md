@@ -22,6 +22,32 @@ Where the project adopts self-managed agents, the sequentially active assigned r
 
 A role session is scoped to the issue and attempt. Retain sessions idle after a handoff while further work may be needed. Resume the intended existing session when available. Preserve independence between roles. An idle session has no authority to continue acting. Apply assignment-bound single-outcome and transition acceptance when required by the project, even in a reused session. No unapproved automatic recovery or concurrent execution. On unexpected session loss, follow the project policy for stopping and reporting. On owner authorization revocation, stop affected sessions and prevent further role triggering. Continuation or recovery requires authorization as defined by the project. Preserve available evidence; never blindly repeat an operation with uncertain effects. The orchestration mechanism reports session health/failure through the designated control channel without judging agent work or taking over self-managed tracker fields. When all applicable gates pass and the issue is promoted for owner approval, close or retain sessions according to the project profile; closure is permitted before the decision. A subsequent integration invocation may use a new DEV session with bounded authorization and prior evidence.
 
+### Prompt assembly
+
+When preparing a prompt, minimize time and token use by cutting repeated background and unnecessary tool calls. Keep the task, acceptance criteria and safeguards clear. Link authoritative sources instead of pasting the conversation.
+
+- **Fresh session.** Make the assignment understandable without prior chat. Supply the initialization references above, the goal, scope and exclusions, acceptance criteria, authorized actions, expected evidence, recipient and stopping point. Respect independent review boundaries when selecting sources.
+- **Verified resume.** Confirm the same issue, attempt, role and retained session. Lead with what changed since the last handoff, the exact next action and its authorization limits. Identify the relevant revision or finding, required checks, expected evidence and where to stop. Reuse verified, unchanged context. Avoid asking the recipient to repeat completed work solely to reconstruct the history.
+- **Uncertain context.** If retained facts are missing or stale, refresh the affected references before acting. Stop and report unresolved gaps, session loss or conflicting authority. After session loss, provide a fresh briefing only when recovery is authorized.
+
+Supply required runtime fields, including a fresh assignment ID for each activation, separately from the task text. Verify current permissions and live state, including head and base where applicable. Preserve mandatory reads, checks, correction limits and authenticated handoffs. A prompt grants no authority to launch a role or expand scope.
+
+Every Orchestrator issue delegation, including a resume, must explicitly carry this instruction or its equivalent.
+
+> Retrieve, verify and follow the latest founder-approved [MVP labeling procedure (Q20)](../docs/Orchestrator%20MVP%20Design.md#q20--linear-lifecycle-and-labels) and [PLAN §9](../roles/PLAN.md#9-communication-and-decision-records) on `main`, plus all later approved amendments. Include the same instruction in every further delegation. When responsible for labels, use the general `In progress` label if the active phase is uncertain. Never invent labels.
+
+#### Preparing the next role’s prompt
+
+For development, [PLAN writes the initial QA1 prompt](../roles/PLAN.md#initial-qa1-comment) before an attempt exists. Only a founder-authorized start can dispatch it. Bind the exact comment and its content to the approved issue and workflow version at start. Hold on a missing, changed or ambiguous reference. Posting the comment cannot trigger execution or consume a correction.
+
+During delivery, the outgoing role writes the next prompt in its addressed Linear handoff. The daemon monitors Linear and validates the registered handoff under §4 before dispatch. Idle sessions do not poll Linear. The recipient retrieves the prompt directly. Use a fixed instruction with the exact comment link for both automated dispatch and manual relay. The daemon never generates task text.
+
+> Retrieve, verify and follow current founder-approved MVP Q20 on `main`, all approved amendments and PLAN §9. Require the same in further delegations. Read `{comment_url}` and execute only the authorized assignment.
+
+- **Outgoing role.** Name the recipient, fresh or retained session, task, exact candidate and base where relevant, evidence to return and stop condition. Link each applicable approval, amendment or waiver directly in the private handoff. State the affected criterion, the limits of each exception and what still must pass. Carry these references into the prompt, including on reassessment.
+- **Incoming role.** On every activation, verify the current specification and decision comments against the handoff before judging results. Check whether later decisions replace all or part of an earlier one. Apply verified waivers even if the handoff omitted them. Keep every unaffected check mandatory. Stop and report unresolved conflicts.
+- **Linear ownership.** Include the instruction above and name the recipient’s starting phase and the required state for each applicable outcome. On takeover, the active lifecycle owner immediately sets and reads back the permitted status and phase. Repeat on activity changes and before the final addressed comment. Report the verified state in the handoff. If a write or readback fails, report it and do not advance. Preserve milestone, stage and Planned as applicable. Report-only roles never take over delivery labels.
+
 ## 3. Responsibilities and permission boundaries
 
 Permissions are explicitly assigned, issue-scoped and revocable under owner authority. The table defines permitted role behavior, not a claim that a runtime security boundary is implemented.

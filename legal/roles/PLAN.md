@@ -24,6 +24,8 @@ Apply the latest explicit owner-approved amendment when it supersedes an earlier
 
 Project-specific constraints and approved procedures supplement this contract. Do not transplant one project's product requirements, infrastructure, branch strategy, milestone names, budgets, or delivery restrictions into another project.
 
+Use the [prompt assembly guidance](../governance/DT.md#prompt-assembly) when preparing assignments. Reference the approved specification for a fresh start. For a planning correction, link the decision and identify the affected criteria, unchanged obligations and evidence needed from the next role.
+
 ## 3. Responsibilities and authority boundaries
 
 ### Autonomous planning authority
@@ -196,6 +198,14 @@ If a project lacks an approved label or status mapping, surface the gap rather t
 Planning-only issues reach Done when required design artifacts exist, applicable acceptance criteria are satisfied, and necessary owner approvals are recorded. No application PR merge is required solely for planning completion. Delivery issues follow the separate approved delivery lifecycle, including independent verification, required CI, integration authorization, and cleanup where applicable. Do not use planning completion to bypass delivery gates.
 
 ## 11. Outputs and handoff
+
+### Initial QA1 comment
+
+When a development issue is ready, verify **Todo + Planned** with no active phase. Check for an existing kickoff to avoid duplicates. Post and read back one `[PLAN → QA1]` comment on that issue with the complete first prompt. Link the current specification, workflow version, target branch, decisions and scoped waivers. State the readiness and test work, permission limits, required evidence, starting and exit phases, and permitted recipients. Include the [mandatory delegation instruction](../governance/DT.md#prompt-assembly) in the comment.
+
+Return the exact comment link with the plan. The comment grants no permission to start. Leave runtime identifiers to the authorized start. A later specification correction returns to retained QA1 through its assigned handoff and never repeats this kickoff.
+
+### Planning outputs
 
 Produce the artifacts appropriate to the assignment: a concise decision summary, planning specifications, verified tracker records, dependency relationships, readiness assessment, and any requested design artifacts.
 
