@@ -15,7 +15,22 @@ jobs:
     name: s0-contract
     if: github.event_name != 'push' || !github.event.deleted
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: s0_test
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: s0_qa
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U s0_test -d s0_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
+      S0_QA_DISPOSABLE: '1'
+      S0_QA_DATABASE_URL: postgresql://s0_test:synthetic-ci-only@127.0.0.1:5432/s0_qa
       TARGET_BRANCH: s0-validation
       ISSUE_BRANCH: ${{ github.head_ref || github.ref_name }}
       CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -29,15 +44,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$ISSUE_BRANCH" =~ ^llm-[1-9][0-9]*$ ]]
-          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$ISSUE_BRANCH" =~ ^llm-[1-9][0-9]*$ ]] || exit 1
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
           case "$GITHUB_EVENT_NAME" in
             push)
-              [[ "$GITHUB_REF" == "refs/heads/$ISSUE_BRANCH" && "$GITHUB_SHA" == "$CANDIDATE_SHA" ]]
+              [[ "$GITHUB_REF" == "refs/heads/$ISSUE_BRANCH" && "$GITHUB_SHA" == "$CANDIDATE_SHA" ]] || exit 1
               ;;
             pull_request)
-              [[ "$PR_REPOSITORY" == "$GITHUB_REPOSITORY" ]]
-              [[ "$PR_BASE_REF" == "$TARGET_BRANCH" && "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+              [[ "$PR_REPOSITORY" == "$GITHUB_REPOSITORY" ]] || exit 1
+              [[ "$PR_BASE_REF" == "$TARGET_BRANCH" && "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
               ;;
             *) exit 1 ;;
           esac
@@ -54,12 +69,12 @@ jobs:
         run: |
           set -euo pipefail
           base="$(git rev-parse --verify "refs/remotes/origin/$TARGET_BRANCH^{commit}")"
-          [[ "$(git rev-parse --verify HEAD)" == "$CANDIDATE_SHA" ]]
-          [[ "$base" != "$CANDIDATE_SHA" ]]
-          [[ "$GITHUB_EVENT_NAME" != pull_request || "$base" == "$PR_BASE_SHA" ]]
+          [[ "$(git rev-parse --verify HEAD)" == "$CANDIDATE_SHA" ]] || exit 1
+          [[ "$base" != "$CANDIDATE_SHA" ]] || exit 1
+          [[ "$GITHUB_EVENT_NAME" != pull_request || "$base" == "$PR_BASE_SHA" ]] || exit 1
           git merge-base --is-ancestor "$base" "$CANDIDATE_SHA"
-          [[ "$(git ls-remote --exit-code origin "refs/heads/$TARGET_BRANCH" | cut -f1)" == "$base" ]]
-          [[ "$(git ls-remote --exit-code origin "refs/heads/$ISSUE_BRANCH" | cut -f1)" == "$CANDIDATE_SHA" ]]
+          [[ "$(git ls-remote --exit-code origin "refs/heads/$TARGET_BRANCH" | cut -f1)" == "$base" ]] || exit 1
+          [[ "$(git ls-remote --exit-code origin "refs/heads/$ISSUE_BRANCH" | cut -f1)" == "$CANDIDATE_SHA" ]] || exit 1
           echo "base=$base" >> "$GITHUB_OUTPUT"
           {
             echo "### S0 contract · $GITHUB_EVENT_NAME"
@@ -71,6 +86,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Install pinned offline test and service dependencies
+        run: python3 -m pip install --disable-pip-version-check -r requirements-s0.txt
+
+      - name: Verify the disposable PostgreSQL service
+        run: |
+          python3 - <<'PY'
+          import os
+          import psycopg
+          with psycopg.connect(os.environ["S0_QA_DATABASE_URL"]) as connection:
+              assert connection.execute("SELECT current_database()").fetchone()[0] == "s0_qa"
+          print("Disposable PostgreSQL ready; live integration remains separate.")
+          PY
 
       - name: Run independent QA and DEV contract suites offline
         env:
@@ -117,13 +145,26 @@ jobs:
           sys.exit(int(failed))
           PY
 
+      - name: Run CI tooling regression checks
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          import sys
+          for tool in ("tools/test_check_publication.py", "tools/test_issue_ci.py"):
+              checked = subprocess.run([sys.executable, "-B", tool], capture_output=True)
+              print(f"{tool} · {'passed' if checked.returncode == 0 else 'failed'}")
+              if checked.returncode:
+                  sys.exit(checked.returncode)
+          PY
+
       - name: Reject stale results before handoff
         env:
           TESTED_BASE: ${{ steps.pair.outputs.base }}
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$(git rev-parse HEAD)" == "$CANDIDATE_SHA" ]]
-          [[ "$(git ls-remote --exit-code origin "refs/heads/$ISSUE_BRANCH" | cut -f1)" == "$CANDIDATE_SHA" ]]
-          [[ "$(git ls-remote --exit-code origin "refs/heads/$TARGET_BRANCH" | cut -f1)" == "$TESTED_BASE" ]]
+          [[ "$(git rev-parse HEAD)" == "$CANDIDATE_SHA" ]] || exit 1
+          [[ "$(git ls-remote --exit-code origin "refs/heads/$ISSUE_BRANCH" | cut -f1)" == "$CANDIDATE_SHA" ]] || exit 1
+          [[ "$(git ls-remote --exit-code origin "refs/heads/$TARGET_BRANCH" | cut -f1)" == "$TESTED_BASE" ]] || exit 1
           echo "Contract checks passed for the recorded pair. Live validation is separate." >> "$GITHUB_STEP_SUMMARY"
