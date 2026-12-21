@@ -156,8 +156,13 @@ its platform cannot. Code review here is not launcher or deployment proof.
 6. Launch this one application with private PostgreSQL. Discovery and an
    unauthenticated MCP `tools/list` or `initialize` request work before any grant;
    the latter receives an OAuth challenge. A valid signed, currently introspected
-   token permits only `initialize`, initialized notification, `ping` and
-   `tools/list`. It records private pending evidence, never authority. Operational
+   token permits only setup handshake and metadata enumeration: `initialize`,
+   initialized notification, `ping`, `tools/list`, `resources/list`,
+   `resources/templates/list` and `prompts/list`. The lists use the installed
+   server's actual definitions (resources/templates/prompts are empty in this
+   fixed gateway). `server/discover` also reaches native OAuth/version handling;
+   it does not grant modern protocol support. These requests record private
+   pending evidence, never authority. Operational
    calls, status data and every daemon route remain locked; even `start_dt` without
    credentials is rejected without using it to trigger setup.
 7. Founder connects the actual ChatGPT client and completes consent. WorkOS then
@@ -207,6 +212,38 @@ PKCE exchange, client mode, founder role issuance, complete introspection eviden
 private launcher access or TLS/proxy configuration. Missing actual proof holds
 live entry. No account, user, resource, client, credential or deployment was created
 by this correction.
+
+### Connection compatibility and bounded diagnosis
+
+The installed FastMCP 3.4.16 / MCP 1.30.0 stack uses the legacy initialization
+protocol. An authenticated modern HTTP probe with protocol version `2026-07-28`
+gets the SDK's own HTTP 400 legacy version error. Under the
+[MCP HTTP fallback rule](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#backward-compatibility),
+a client supporting both eras can then use `initialize` and a mutually supported
+legacy version. The setup wrapper must preserve that native refusal and OAuth
+challenge, rather than preempting either with an operational-policy refusal.
+An unversioned unsupported discovery probe retains the SDK's error; no successful
+discovery result or capability is fabricated. Actual client fallback remains
+unproven by these synthetic ASGI tests.
+
+The finite metadata set above matches the installed gateway's advertised
+capabilities. It permits no resource reads/subscriptions, prompt execution,
+unknown methods or additional tools. Invalid credentials still fail native OAuth;
+malformed/unsafe requests still refuse. Enumeration does not renew unchanged
+pending proof or its 45-second/token deadline, bind a caller, reveal command
+status, enable the daemon or replay any setup request after approval.
+
+The launcher interface, secure inputs and private approval action are unchanged.
+Any revised deployment still needs separate approval. An ambiguous refusal alone
+cannot identify the request or establish token validity or approval expiry. If
+additional live evidence is needed, request a founder decision before collection
+or retry. A minimal proposed private diagnostic is bounded counters in fixed
+categories only: `setup_parse_refused`, `setup_policy_refused`, `oauth_refused`,
+`native_version_refused`, `metadata_completed`, `pending_available`. Do not record
+raw methods, bodies, headers, identifiers, credentials or exception payloads; do
+not add a public diagnostic route. This is a proposal, not implemented logging or
+permission to change/run the private launcher. Keep SDK/access/error payload
+logging disabled or filtered so it cannot bypass that restriction.
 
 ### Normal startup with an already approved grant
 

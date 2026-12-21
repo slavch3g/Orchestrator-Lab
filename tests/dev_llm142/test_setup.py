@@ -409,6 +409,143 @@ class FirstConsentChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare_first_consent_gateway(**self.config)
 
+    def modern_probe(self, token=True):
+        headers = {"Accept": "application/json, text/event-stream",
+                   "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "server/discover"}
+        if token:
+            headers["Authorization"] = "Bearer " + (self.token if token is True else token)
+        return self.client.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1,
+            "method": "server/discover", "params": {"_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": {"name": "synthetic-client", "version": "1"},
+                "io.modelcontextprotocol/clientCapabilities": {}}}})
+
+    def test_modern_probe_retains_native_auth_version_refusal_and_legacy_fallback(self):
+        self.assertEqual(self.modern_probe(token=False).status_code, 401)
+        self.assertEqual(self.modern_probe(token="synthetic-invalid").status_code, 401)
+        self.assertEqual(self.op.pending_evidence(), [])
+        response = self.modern_probe()
+        self.assertEqual(response.status_code, 400)
+        # The installed legacy SDK owns version handling. Do not invent modern
+        # discovery/capabilities or convert its refusal into a successful result.
+        self.assertEqual(response.json()["error"]["code"], -32600)
+        self.assertIn("Unsupported protocol version", response.json()["error"]["message"])
+        self.assertNotIn("result", response.json())
+        evidence = self.op.pending_evidence()
+        self.assertEqual(len(evidence), 1)
+        fallback = self.rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+            "clientInfo": {"name": "synthetic-client", "version": "1"}})
+        self.assertEqual(fallback.status_code, 200)
+        self.assertEqual(fallback.json()["result"]["protocolVersion"], "2025-11-25")
+        capabilities = fallback.json()["result"]["capabilities"]
+        for capability in ("tools", "resources", "prompts"):
+            self.assertIn(capability, capabilities)
+        self.assertEqual(self.op.pending_evidence(), evidence)
+        self.assert_locked()
+
+    def test_unversioned_discovery_retains_native_error_without_inventing_capabilities(self):
+        response = self.rpc("server/discover")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["error"]["code"], -32602)
+        self.assertNotIn("result", response.json())
+        self.assertEqual(len(self.op.pending_evidence()), 1)
+        self.assert_locked()
+
+    def test_advertised_enumeration_is_authenticated_empty_metadata_before_approval(self):
+        listings = (("resources/list", "resources"), ("resources/templates/list", "resourceTemplates"),
+                    ("prompts/list", "prompts"))
+        for method, field in listings:
+            with self.subTest(method=method):
+                with patch.object(self.op, "verify_oauth", wraps=self.op.verify_oauth) as verify:
+                    self.assertEqual(self.rpc(method, token=False).status_code, 401)
+                    self.assertEqual(verify.call_count, 0)
+                    self.assertEqual(self.rpc(method, token="synthetic-invalid").status_code, 401)
+                    self.assertGreater(verify.call_count, 0)
+                self.assertEqual(self.op.pending_evidence(), [])
+                response = self.rpc(method)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["result"], {field: []})
+                evidence = self.op.pending_evidence()[0]
+                self.assertEqual(evidence["grant"]["sid"], self.native["sid"])
+                self.assertEqual(evidence["deadline"], min(self.now + 45, self.native["exp"]))
+                self.assert_locked()
+                # Use a fresh empty namespace for the next enumeration-first case.
+                self.client.__exit__(None, None, None)
+                self.drop()
+                self.prepared = prepare_first_consent_gateway(**self.config)
+                self.op = self.prepared.operator
+                self.configure_provider(self.op)
+                self.client = TestClient(self.prepared.app, base_url="https://control.invalid")
+                self.client.__enter__()
+                self.addCleanup(self.client.__exit__, None, None, None)
+
+    def test_enumeration_keeps_signature_role_scope_expiry_revocation_and_timeout_gates(self):
+        for token in (self.sign(key=self.foreign_key), self.sign({"role": "agent"}),
+                      self.sign({"scope": "get_status"}), self.sign({"exp": 1}),
+                      self.sign({"aud": "synthetic-foreign"}), self.sign({"iss": "https://identity.invalid"})):
+            self.assertEqual(self.rpc("resources/list", token=token).status_code, 401)
+            self.assertEqual(self.op.pending_evidence(), [])
+            self.assert_locked()
+        for override in ({"active": False}, {"sid": "synthetic-foreign"}, {"client_id": None}):
+            self.overrides = override
+            self.assertEqual(self.rpc("resources/list").status_code, 401)
+            self.assertEqual(self.op.pending_evidence(), [])
+            self.assert_locked()
+        self.overrides, self.op.http.timeout, self.delay = {}, .02, 60
+        started = time.monotonic()
+        self.assertEqual(self.rpc("resources/list").status_code, 401)
+        self.assertLess(time.monotonic() - started, 1)
+        self.assertEqual(self.op.pending_evidence(), [])
+        self.assert_locked()
+
+    def test_metadata_requests_do_not_extend_pending_deadline_or_unlock_any_operation(self):
+        self.assertEqual(self.modern_probe().status_code, 400)
+        evidence = self.op.pending_evidence()[0]
+        self.now += 44
+        for method in ("tools/list", "resources/list", "resources/templates/list", "prompts/list"):
+            self.assertEqual(self.rpc(method).status_code, 200)
+            self.assertEqual(self.op.pending_evidence(), [evidence])
+        self.assertTrue(self.tool("get_status", {"command": "synthetic-unknown"}).json()["result"]["isError"])
+        self.assertEqual(self.tool("start_dt", {"key": "never-setup", "payload": PAYLOAD}).status_code, 403)
+        for path in ("/v1/daemons/heartbeat", "/v1/commands/pending"):
+            for token in (self.token, "daemon-token"):
+                self.assertEqual(self.client.post(path, json={"daemon": "daemon-a"},
+                    headers={"Authorization": "Bearer " + token}).status_code, 403)
+        self.now += 1
+        self.assertEqual(self.rpc("resources/list").status_code, 401)
+        self.assertEqual(self.modern_probe().status_code, 401)
+        with self.assertRaises(ValueError):
+            self.approve(evidence)
+        self.assert_locked()
+
+    def test_enumeration_cannot_reopen_rejected_evidence(self):
+        self.assertEqual(self.rpc("resources/list").status_code, 200)
+        evidence = self.op.pending_evidence()[0]
+        self.op.reject(evidence)
+        self.assertEqual(self.rpc("resources/list").status_code, 401)
+        self.assertEqual(self.modern_probe().status_code, 401)
+        with self.assertRaises(ValueError):
+            self.approve(evidence)
+        self.assert_locked()
+
+    def test_malformed_and_unsafe_setup_requests_still_refuse_before_token_verification(self):
+        headers = {"Authorization": "Bearer " + self.token, "Accept": "application/json, text/event-stream",
+                   "Content-Type": "application/json"}
+        bodies = [b"", b"not-json", b"null", b"[]", b"true", b"1", b"{}",
+                  b'{"jsonrpc":"2.0","id":1}', b'{"method":null}', b'{"method":[]}',
+                  b'{"method":"resources/read","params":{"uri":"synthetic-resource"}}',
+                  b'{"method":"resources/subscribe","params":{"uri":"synthetic-resource"}}',
+                  b'{"method":"prompts/get","params":{"name":"synthetic-prompt"}}',
+                  b'{"method":"tools/call","params":{"name":"start_dt"}}',
+                  b'{"method":"synthetic-unknown"}',
+                  b'{"method":"resources/list","padding":"' + b'x' * 32769 + b'"}']
+        with patch.object(self.op, "verify_oauth", wraps=self.op.verify_oauth) as verify:
+            for body in bodies:
+                self.assertEqual(self.client.post("/mcp", content=body, headers=headers).status_code, 403)
+                self.assertEqual(self.op.pending_evidence(), [])
+                self.assert_locked()
+            self.assertEqual(verify.call_count, 0)
+
     def test_strict_normal_startup_and_drift_still_hold(self):
         with self.assertRaises(ValueError):
             build_approved_gateway(database_url=self.dsn, namespace=self.namespace, daemon_token="daemon-token",

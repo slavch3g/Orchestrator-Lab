@@ -286,7 +286,11 @@ class SetupBoundary:
                 try:
                     data = json.loads(body)
                     method = data["method"]
-                    allowed = method in ("initialize", "notifications/initialized", "ping", "tools/list")
+                    # Preserve native OAuth challenges/version fallback and the
+                    # metadata lists this fixed gateway's MCP stack advertises.
+                    # No resource reads, prompt execution or operational calls.
+                    allowed = method in ("server/discover", "initialize", "notifications/initialized", "ping",
+                                         "tools/list", "resources/list", "resources/templates/list", "prompts/list")
                     # Only a separately authorized read-only setup attempt may be
                     # needed to trigger sign-in. It can disclose no command data.
                     readonly = method == "tools/call" and data.get("params", {}).get("name") == "get_status"
