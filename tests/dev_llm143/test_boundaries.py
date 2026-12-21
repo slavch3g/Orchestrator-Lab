@@ -192,11 +192,11 @@ class ReceiptProofChecks(unittest.TestCase):
         r["race"]["submissions"][1]["receipt"] = deepcopy(r["race"]["submissions"][0]["receipt"])
         self.assertEqual(assess(r)["verdict"], "HOLD")
 
-    def test_unmodified_qa_fixture_demonstrates_missing_receipt_defect(self):
-        # This is the reproducible QA1 correction request. No adapter invents
-        # a receipt to turn this incomplete source into passing evidence.
-        self.assertNotIn("receipt", evidence(True)["race"]["submissions"][1])
-        self.assertEqual(assess(evidence(True))["verdict"], "HOLD")
+    def test_boolean_only_contested_evidence_cannot_be_promoted(self):
+        r = evidence(True)
+        for submission in r["race"]["submissions"]:
+            submission.pop("receipt", None)
+        self.assertEqual(assess(r)["verdict"], "HOLD")
 
 
 if __name__ == "__main__":

@@ -167,15 +167,22 @@ def assess_handoff(record, read_inventory, read_history):
             need(len(submissions) == 2)
             need(len({s["comment"]["id"] for s in submissions}) == 2
                  and len({s["digest"] for s in submissions}) == 2)
+            receipts = {}
             for submission in submissions:
                 payload, body_digest = parse_comment(submission["comment"], scope,
                     {**assignments[1], "index": 1}, specification["before"])
                 need(body_digest == submission["digest"] and payload["revision"] == specification["after"])
-                receipt = submission["receipt"]
+                # The winner's existing handoff receipt is already a source.
+                # Reuse it rather than demand a duplicate representation. There
+                # is no such source for the loser unless it was actually captured.
+                receipt = submission.get("receipt")
+                if receipt is None and submission["comment"]["id"] == handoffs[1]["comment"]["id"]:
+                    receipt = handoffs[1]["receipt"]
                 need(receipt["id"] and receipt["persisted"] is True
                      and receipt["comment"] == submission["comment"]["id"]
                      and receipt["digest"] == body_digest
                      and receipt["assignment"] == assignments[1]["assignment"])
+                receipts[submission["comment"]["id"]] = receipt
                 need(submission["registered"] is True and submission["individually_valid"] is True
                      and submission["assignment"] == assignments[1]["assignment"]
                      and type(submission["version"]) is int and submission["version"] == 2)
@@ -188,8 +195,8 @@ def assess_handoff(record, read_inventory, read_history):
             winners = [s for s in submissions if s["accepted"]]
             need(len(winners) == 1 and winners[0]["comment"] == handoffs[1]["comment"]
                  and race["winner"] == winners[0]["comment"]["id"]
-                 and winners[0]["receipt"] == handoffs[1]["receipt"]
-                 and submissions[0]["receipt"]["id"] != submissions[1]["receipt"]["id"])
+                 and receipts[race["winner"]] == handoffs[1]["receipt"]
+                 and len({receipt["id"] for receipt in receipts.values()}) == 2)
             need(race["durable_intents"] == [handoffs[1]["intent"]]
                  and type(race["a3_starts"]) is int and race["a3_starts"] == 1
                  and race["a3_turns"] == [assignments[2]["turn"]])

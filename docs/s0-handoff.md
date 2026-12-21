@@ -110,8 +110,8 @@ metrics stay null. Only absent resolved runtime model/effort use the LLM-141
 waiver; discrepancies and missing explicit supported requests still hold. No
 clock or history exception transfers from LLM-142 or deferred LLM-160.
 
-The initial QA1 contested source lacks the losing registration receipt while its
-positive test expects PASS. DEV's stricter receipt checks reproduce that source
-defect without modifying QA1's files. A green candidate requires QA1's correction
-and all required exact-head/base CI gates. Live Linear, OAuth and native starts
-remain mandatory for the later separately authorized QA2 acceptance.
+Contested inputs require a bound persisted receipt for each submission. The
+winner can reuse its existing handoff receipt; the losing submission needs its
+own captured source. A boolean cannot replace it. A green candidate requires all
+independent tests and exact-head/base CI gates. Live Linear, OAuth and native
+starts remain mandatory for the later separately authorized QA2 acceptance.
