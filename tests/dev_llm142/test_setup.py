@@ -18,7 +18,8 @@ import psycopg
 from psycopg import sql
 from starlette.testclient import TestClient
 
-from s0_control import CommandService, Trial
+from s0_control import CommandService
+from s0_daemon import Poller
 from s0_gateway import build_approved_gateway
 from s0_setup import FirstConsent, prepare_first_consent_gateway
 from s0_workos import WorkOSClientConfig
@@ -134,6 +135,10 @@ class FirstConsentChecks(unittest.TestCase):
 
     def test_handshake_pending_and_readonly_setup_attempt_disclose_no_status_or_effects(self):
         evidence = self.observe()
+        notification = self.client.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+            headers={"Authorization": "Bearer " + self.token, "Accept": "application/json, text/event-stream"})
+        self.assertEqual(notification.status_code, 202)
+        self.assertEqual(self.rpc("ping").json()["result"], {})
         listing = self.rpc("tools/list").json()["result"]["tools"]
         self.assertEqual({t["name"] for t in listing}, {"start_dt", "get_status"})
         response = self.tool("get_status", {"command": "synthetic-unknown"})
@@ -317,8 +322,18 @@ class FirstConsentChecks(unittest.TestCase):
             return {"thread": "synthetic-thread", "turn": "synthetic-turn", "state": "completed",
                 "challenge": data["challenge"], "output": data["challenge"] + ": 2", "model": None,
                 "effort": None, "usage": None, "duration": None}
-        trial = Trial(self.op.backend, dispatch)
-        trial.poll_once([command, command])
+        daemon_routes = []
+        def gateway_request(method, path, json=None, bearer=None, tls=True):
+            daemon_routes.append(path)
+            response = self.client.request(method, path, json=json,
+                headers={"Authorization": "Bearer " + bearer})
+            return {"status": response.status_code, "body": response.json()}
+        poller = Poller(gateway_request, "daemon-token", "daemon-a", dispatch, lambda: self.now)
+        poller.poll_once()
+        poller.poll_once([command, command])
+        self.assertIn("/v1/commands/pending", daemon_routes)
+        self.assertIn("/v1/commands/" + command + "/accept", daemon_routes)
+        self.assertIn("/v1/commands/" + command + "/result", daemon_routes)
         self.assertEqual(len(self.starts), 1)
         status = self.tool("get_status", {"command": command}).json()["result"]["structuredContent"]
         self.assertEqual(status["state"], "Succeeded")
