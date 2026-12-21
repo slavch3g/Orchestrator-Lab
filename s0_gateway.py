@@ -77,7 +77,8 @@ class TLSOnly:
 
 
 def create_gateway(service, *, public_url, authorization_server):
-    public_url, authorization_server = https_url(public_url), https_url(authorization_server)
+    public_url = https_url(public_url)
+    https_url(authorization_server)  # Validate without normalizing the issuer identifier.
     auth = RemoteAuthProvider(token_verifier=FounderVerifier(service),
                               authorization_servers=[authorization_server], base_url=public_url,
                               scopes_supported=["start_dt", "get_status"])
@@ -118,7 +119,18 @@ def create_gateway(service, *, public_url, authorization_server):
 
     mcp_app = mcp.http_app(path="/mcp", stateless_http=True, json_response=True,
                            allowed_hosts=[urlsplit(public_url).netloc])
-    app = Starlette(routes=[Route("/v1/{path:path}", rest, methods=["GET", "POST"]),
+    async def resource_metadata(request):
+        # Pydantic URL serialization adds a slash to origin-only issuers. OAuth
+        # identifiers are exact strings; publish the approved identifier verbatim.
+        return JSONResponse({"resource": public_url + "/mcp",
+            "authorization_servers": [authorization_server],
+            "scopes_supported": ["start_dt", "get_status"],
+            "bearer_methods_supported": ["header"]})
+
+    app = Starlette(routes=[
+                            Route("/.well-known/oauth-protected-resource/mcp", resource_metadata),
+                            Route("/.well-known/oauth-protected-resource", resource_metadata),
+                            Route("/v1/{path:path}", rest, methods=["GET", "POST"]),
                             Mount("/", app=mcp_app)], lifespan=mcp_app.lifespan)
     app.add_middleware(TLSOnly)
     return app

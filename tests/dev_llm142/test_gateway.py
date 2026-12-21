@@ -38,7 +38,7 @@ class GatewayChecks(unittest.TestCase):
         with TestClient(self.app, base_url="https://control.invalid") as client:
             metadata = client.get("/.well-known/oauth-protected-resource/mcp")
             self.assertEqual(metadata.status_code, 200)
-            self.assertEqual(metadata.json()["authorization_servers"], ["https://identity.invalid/"])
+            self.assertEqual(metadata.json()["authorization_servers"], ["https://identity.invalid"])
             response = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
                                    headers={"Accept": "application/json, text/event-stream"})
             self.assertEqual(response.status_code, 401)

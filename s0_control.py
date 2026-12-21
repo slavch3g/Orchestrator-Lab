@@ -41,7 +41,7 @@ def digest(value):
 
 class CommandService:
     """Independent connection per request; no process-local acceptance lock."""
-    def __init__(self, database_url, namespace, clock, verify_oauth, daemon_token, scope):
+    def __init__(self, database_url, namespace, clock, verify_oauth, daemon_token, scope, *, _initialization_connection=None):
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", namespace):
             raise ValueError("invalid schema namespace")
         if not isinstance(daemon_token, str) or not daemon_token:
@@ -51,33 +51,40 @@ class CommandService:
         self.dsn, self.namespace, self.clock = database_url, namespace, clock
         self.verify_oauth, self.token = verify_oauth, daemon_token
         self.scope = deepcopy(scope)
-        with self.connection() as conn:
-            # Serialize schema bootstrap only, never command effects in Python.
-            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (namespace,))
-            conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(namespace)))
-            self.search_path(conn)
-            conn.execute("""CREATE TABLE IF NOT EXISTS consent_records (
-                reference text PRIMARY KEY, scope jsonb NOT NULL, revoked boolean NOT NULL DEFAULT false)""")
-            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_scope ON consent_records ((true))")
-            conn.execute("""CREATE TABLE IF NOT EXISTS daemons (
-                id text PRIMARY KEY, heartbeat double precision)""")
-            conn.execute("""CREATE TABLE IF NOT EXISTS commands (
-                id text PRIMARY KEY, request_key text NOT NULL UNIQUE,
-                payload_digest text NOT NULL, payload jsonb NOT NULL,
-                attempt text NOT NULL, session text NOT NULL, assignment text NOT NULL,
-                state text NOT NULL CHECK(state IN ('Pending','Running','Succeeded','Failed','Expired')),
-                created_at double precision NOT NULL, expires_at double precision NOT NULL,
-                updated_at double precision NOT NULL, claim_digest text, result jsonb)""")
-            # This prototype has one approved daemon/scope and one active probe.
-            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_running ON commands ((true)) WHERE state = 'Running'")
-            conn.execute("""CREATE TABLE IF NOT EXISTS events (
-                id text PRIMARY KEY, command text NOT NULL REFERENCES commands(id), body jsonb NOT NULL)""")
-            conn.execute("INSERT INTO consent_records(reference,scope) VALUES (%s,%s) ON CONFLICT DO NOTHING",
-                         (scope["consent"], Jsonb(scope)))
-            row = conn.execute("SELECT scope FROM consent_records").fetchone()
-            if not row or row["scope"] != scope:
-                raise ValueError("persisted scope drift")
-            conn.execute("INSERT INTO daemons(id) VALUES (%s) ON CONFLICT DO NOTHING", (scope["daemon"],))
+        if _initialization_connection is None:
+            with self.connection() as conn:
+                self.initialize(conn)
+        else:
+            # Bootstrap activation owns this transaction and the same lock order.
+            self.initialize(_initialization_connection)
+
+    def initialize(self, conn):
+        # Serialize schema bootstrap only, never command effects in Python.
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (self.namespace,))
+        conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(self.namespace)))
+        self.search_path(conn)
+        conn.execute("""CREATE TABLE IF NOT EXISTS consent_records (
+            reference text PRIMARY KEY, scope jsonb NOT NULL, revoked boolean NOT NULL DEFAULT false)""")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_scope ON consent_records ((true))")
+        conn.execute("""CREATE TABLE IF NOT EXISTS daemons (
+            id text PRIMARY KEY, heartbeat double precision)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS commands (
+            id text PRIMARY KEY, request_key text NOT NULL UNIQUE,
+            payload_digest text NOT NULL, payload jsonb NOT NULL,
+            attempt text NOT NULL, session text NOT NULL, assignment text NOT NULL,
+            state text NOT NULL CHECK(state IN ('Pending','Running','Succeeded','Failed','Expired')),
+            created_at double precision NOT NULL, expires_at double precision NOT NULL,
+            updated_at double precision NOT NULL, claim_digest text, result jsonb)""")
+        # This prototype has one approved daemon/scope and one active probe.
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_running ON commands ((true)) WHERE state = 'Running'")
+        conn.execute("""CREATE TABLE IF NOT EXISTS events (
+            id text PRIMARY KEY, command text NOT NULL REFERENCES commands(id), body jsonb NOT NULL)""")
+        conn.execute("INSERT INTO consent_records(reference,scope) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                     (self.scope["consent"], Jsonb(self.scope)))
+        row = conn.execute("SELECT scope FROM consent_records").fetchone()
+        if not row or row["scope"] != self.scope:
+            raise ValueError("persisted scope drift")
+        conn.execute("INSERT INTO daemons(id) VALUES (%s) ON CONFLICT DO NOTHING", (self.scope["daemon"],))
 
     def search_path(self, conn):
         conn.execute(sql.SQL("SET LOCAL search_path TO {}, pg_catalog").format(sql.Identifier(self.namespace)))

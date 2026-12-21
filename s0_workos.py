@@ -51,15 +51,22 @@ def unique_object(pairs):
 
 class WorkOSIntrospection:
     """One TLS POST, no redirects/retries/cache, bounded time and response size."""
-    def __init__(self, *, issuer, clients, client_secret, timeout=3.0, transport=None):
-        if not isinstance(clients, WorkOSClientConfig):
-            raise ValueError("explicit WorkOS client configuration required")
+    def __init__(self, *, issuer, clients=None, client_secret, timeout=3.0, transport=None,
+                 introspection_client_id=None):
+        if isinstance(clients, WorkOSClientConfig) and introspection_client_id is None:
+            introspection_client_id = clients.introspection_client_id
+        elif clients is not None:
+            raise ValueError("conflicting WorkOS introspection configuration")
+        if (not isinstance(introspection_client_id, str) or not introspection_client_id.strip()
+                or len(introspection_client_id) > 2048):
+            raise ValueError("explicit WorkOS introspection client required")
         if not isinstance(client_secret, str) or not client_secret.strip() or len(client_secret) > 8192:
             raise ValueError("securely injected introspection credential required")
         if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 < timeout <= 5:
             raise ValueError("introspection deadline must be between zero and five seconds")
         self.endpoint = issuer_origin(issuer) + "/oauth2/introspection"
         self.clients, self._client_secret = clients, client_secret
+        self.introspection_client_id = introspection_client_id
         self.timeout, self.transport = timeout, transport
 
     async def query(self, token):
@@ -67,7 +74,7 @@ class WorkOSIntrospection:
             async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=False,
                                          trust_env=False, transport=self.transport) as client:
                 async with client.stream("POST", self.endpoint,
-                    data={"client_id": self.clients.introspection_client_id,
+                    data={"client_id": self.introspection_client_id,
                           "client_secret": self._client_secret, "token": token,
                           "token_type_hint": "access_token"},
                     headers={"Accept": "application/json"}) as response:

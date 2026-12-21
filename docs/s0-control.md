@@ -86,48 +86,139 @@ deduplication in either RPC-response order. Conflicting starts still hold.
 
 ## Preparing the separately authorized live environment
 
-WorkOS AuthKit staging is selected for this trial. Compatibility and the actual
-ChatGPT registration remain unverified. `build_approved_gateway` requires explicit
-WorkOS client configuration and a securely injected introspection credential;
-missing configuration fails before storage initialization. It changes no account.
-Separate endpoint/callback, secret, resource, spending and revision-specific
-deployment permissions remain applicable. A reviewed or previously approved
-deployment revision does not approve deploying a later correction.
+WorkOS AuthKit staging is selected. The first-time environment has no grant;
+client registration, callback and provider compatibility remain live prerequisites.
+Imports and the factories change no provider settings. Endpoint/callback, secrets,
+resources, spending and revision-specific deployment require separate approval.
+Previous deployment approval does not transfer to a corrected revision.
 
 WorkOS signs the authorization ID as `sid`, rather than the prototype's internal
-`consent` field. Preserve the existing signed founder-role requirement; do not
-invent a role or configure unsupported consent/revocation template inputs.
-The [WorkOS claims contract](https://workos.com/docs/authkit/connect/token-claims)
-and [introspection reference](https://workos.com/docs/reference/workos-connect/introspection)
-govern the adapter. Signature, exact issuer/audience, founder subject, expiry and
-signed operation scopes still qualify the token before current grant evidence.
+`consent`. Keep the signed founder-role requirement; unsupported consent/revocation
+JWT-template inputs are unnecessary. The [claims contract](https://workos.com/docs/authkit/connect/token-claims),
+[introspection reference](https://workos.com/docs/reference/workos-connect/introspection)
+and [OpenAI OAuth contract](https://developers.openai.com/plugins/build/auth)
+govern the adapter. Never infer authority from a caller's name or first arrival.
 
-Operator prerequisites, to verify separately before any live setup:
+### Discovery-first setup, one deployment and no planned restart
 
-1. Establish the actual token client's registration and authentication method in
-   the intended staging environment. Do not infer it from ChatGPT's name or from
-   documentation examples. CIMD, DCR and predefined clients are possible under
-   the [OpenAI OAuth contract](https://developers.openai.com/plugins/build/auth).
-2. Select `WorkOSClientConfig(token_client_id=..., introspection_client_id=...,
-   mode=...)`. `first_party_public` requires a verified public token client and
-   a separate first-party introspecting application in that same environment.
-   `own_confidential` requires the token client to introspect its own tokens,
-   with equal client IDs and its own available client secret. Credentials from
-   another first-party app cannot check confidential-client tokens. Unknown
-   registration, unavailable own credentials or no supported combination means
-   HOLD for a founder decision; do not change provider/client settings or weaken
-   checks to force compatibility.
-3. Bind `scope['client_id']` to that approved token client, `scope['founder']` to
-   the exact approved subject and `scope['consent']` to the verified trial `sid`.
-   Scope is immutable in its PostgreSQL namespace. Use a newly authorized
-   disposable namespace if its scope changes; never overwrite existing evidence.
-4. Supply `workos_clients`, `introspection_client_secret` and, optionally,
-   `introspection_timeout` to `build_approved_gateway`. Discovery must use the
-   exact configured issuer; JWKS must be its `/oauth2/jwks`. The server posts to
-   that issuer's `/oauth2/introspection`, never to a location selected by token
-   contents. The client secret stays in secure server configuration, outside
-   PostgreSQL scope, prompts, tracked files and logs. No real values are supplied
-   by these notes or tests.
+`prepare_first_consent_gateway` is an explicit alternative to strict normal
+startup. It returns `PreparedGateway(app, operator)`. Deploy only `app`; retain
+`operator` privately inside that same single application process. It is not a
+route, MCP tool or remotely authenticated administration service. No operator
+listener is included. The separately maintained private launcher must supply a
+host-controlled operator console or private IPC that accesses this exact handle,
+with its own access control, outside HTTP/MCP and outside the measured trial.
+A separate CLI process holding a different object cannot activate the running
+object. Multi-worker launches are unsupported. Do not deploy until the private
+launcher can provide this interaction without a restart; hold for a decision if
+its platform cannot. Code review here is not launcher or deployment proof.
+
+1. Under separate configuration/provisioning authority, prepare the staging user,
+   signed founder role and operation scopes, OAuth resource and permitted client
+   mechanism. A same-environment first-party application and secret are needed
+   for `first_party_public`. For `own_confidential`, the token application must
+   check its own tokens using its own secret. Another application's secret cannot
+   check a confidential client's tokens. If actual registration is unknown,
+   choose no automatic fallback: setup can discover a candidate but private
+   activation must wait for independent registration verification.
+2. Before deploying once, inject `database_url`, an approved unused `namespace`,
+   dedicated `daemon_token`, `public_url`, `authorization_server`, `jwks_uri`,
+   `introspection_client_id`, `client_mode`, `introspection_client_secret` and
+   optional `introspection_timeout` (default 3 s, maximum 5 s). Supply `scope`
+   with exactly `issue`, `repo`, `target`, `permission_digest`, `daemon`, `issuer`
+   and `audience`. Do not invent `founder`, `client_id` or `consent` in setup scope.
+   Secrets stay in secure configuration, never evidence, prompts or tracked files.
+3. Set `scope['issuer']` and `authorization_server` to the exact issuer string
+   from the intended WorkOS authorization-server metadata, including a trailing
+   slash when present. For example, `https://identity.invalid/` is different
+   from `https://identity.invalid`. Discovery emits the supplied string verbatim;
+   configured JWT issuer, provider metadata issuer and authorization-response
+   issuer must agree exactly. Endpoint joins alone strip the root slash:
+   `jwks_uri` is the issuer origin plus `/oauth2/jwks`; introspection uses
+   `/oauth2/introspection`. Tokens never choose those endpoints. An actual issuer
+   mismatch requires correction/decision, never silent normalization.
+4. `public_url` is the approved application base; resource metadata at
+   `/.well-known/oauth-protected-resource/mcp` (also the root alias) publishes
+   resource `public_url + '/mcp'`. `scope['audience']` must equal that exact HTTPS
+   resource. The OAuth authorization and token requests must carry that resource;
+   the resulting signed token audience must match. Provider metadata must
+   advertise authorization-code flow and PKCE `S256`. ChatGPT handles code exchange
+   and PKCE; the resource server creates no callback or token-exchange route.
+5. Copy the exact redirect URI and client metadata URI shown on the actual
+   ChatGPT connection management page. Depending on issuer identification support,
+   OpenAI documents either a callback-ID-specific
+   `https://chatgpt.com/connector/oauth/{callback_id}` or stable
+   `https://chatgpt.com/connector_platform_oauth_redirect` redirect. Do not guess
+   the callback ID or register a Railway callback. CIMD identifies the client by
+   its metadata URI; DCR returns a client ID during registration; a predefined
+   client uses its approved ID. Verify which mechanism and public/confidential
+   authentication method the real connection uses before approving the grant.
+6. Launch this one application with private PostgreSQL. Discovery and an
+   unauthenticated MCP `tools/list` or `initialize` request work before any grant;
+   the latter receives an OAuth challenge. A valid signed, currently introspected
+   token permits only `initialize`, initialized notification, `ping` and
+   `tools/list`. It records private pending evidence, never authority. Operational
+   calls, status data and every daemon route remain locked; even `start_dt` without
+   credentials is rejected without using it to trigger setup.
+7. Founder connects the actual ChatGPT client and completes consent. WorkOS then
+   issues the signed `sub`, token `client_id` and consent `sid`; ChatGPT sends its
+   access token on a subsequent MCP handshake. These identifiers cannot be known
+   from an empty namespace. The candidate must pass real signature, exact issuer
+   and audience, founder role, both scopes, expiry and fresh bound introspection.
+   If ChatGPT starts sign-in only on a tool call, obtain separate authorization for
+   one **read-only setup `get_status` attempt** outside the measured trial, using
+   a non-sensitive synthetic command reference. It returns a locked tool error,
+   discloses no status and cannot dispatch. Do not execute this step under DEV
+   authority. If connection requires a successful operational call before the
+   handshake or cannot tolerate the locked result, hold for a founder decision.
+8. The private operator inspects `operator.pending_evidence()` and independently
+   verifies the founder subject, intended environment, actual client registration
+   and permitted introspection relationship. Evidence contains an opaque pending
+   ID, exact issuer/resource/subject/client/consent, token ID, expiry, signed role
+   and scopes, observation time and deadline; at most eight candidates persist.
+   Neither first arrival nor an ambiguous/conflicting candidate selects authority.
+   Obtain explicit founder approval of that exact evidence and trial scope.
+   Then invoke `operator.approve(evidence, founder_approved=True,
+   registration_confirmed=True, approval_reference=...)` through the private host
+   interface, using a short non-secret decision reference. These arguments attest
+   a private operator action; exposing them publicly would invalidate the design.
+9. Pending evidence is valid for at most 45 s, bounded by token expiry. The access
+   token is held only as a bounded transient request credential for the fresh
+   confirmation check, never persisted/exported as evidence. Idle timers erase
+   retained credentials; rejection, successful activation and shutdown clear them.
+   A stale/missing credential or changed proof requires a fresh eligible handshake
+   and approval. `operator.reject(evidence)` persists rejection of that grant;
+   neither reconnect nor a new token silently reopens it. Hitting the candidate
+   bound holds; do not erase or rebind the approved namespace to recover silently.
+10. Confirmation locks PostgreSQL, rechecks current WorkOS validity, compares the
+    exact pending evidence, then commits the immutable consent scope, service
+    tables and binding in one transaction. One concurrent confirmer wins. Failure
+    rolls back activation. The same live object enables the operational gateway
+    only after commit, without deployment or restart. No setup request is replayed
+    or upgraded if activation races it: a fresh authenticated request is mandatory.
+    Only afterward may a separately authorized daemon send its first heartbeat and
+    the separately authorized trial use `start_dt` and `get_status`. Reopening
+    the same plan loads the persisted binding; it never chooses a new caller.
+
+The sequence is covered through the real in-process MCP/REST gateway, synthetic
+RSA-signed WorkOS tokens, synthetic HTTP introspection and disposable PostgreSQL.
+It does not prove actual ChatGPT login order, live metadata, callback allowlisting,
+PKCE exchange, client mode, founder role issuance, complete introspection evidence,
+private launcher access or TLS/proxy configuration. Missing actual proof holds
+live entry. No account, user, resource, client, credential or deployment was created
+by this correction.
+
+### Normal startup with an already approved grant
+
+`build_approved_gateway` remains strict. Supply complete immutable scope including
+approved `founder`, `client_id` and `consent` (the real `sid`), plus
+`WorkOSClientConfig(token_client_id=..., introspection_client_id=..., mode=...)`,
+`workos_clients` and securely injected `introspection_client_secret`. Missing
+configuration fails before initialization. Public-client mode requires distinct
+client IDs; own-confidential mode requires equal IDs and its own secret. Verify
+registration, same environment and the intended subject out of band. Unknown
+mode or unavailable credentials requires a founder decision. Normal namespaces
+cannot be silently converted into setup namespaces; scope drift always holds.
 
 Each check is one HTTPS form POST using the introspecting application's ID and
 secret, the received access token and `token_type_hint=access_token`. It has no
