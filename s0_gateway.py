@@ -54,7 +54,8 @@ class FounderVerifier(TokenVerifier):
             allowed = [op for op in ("start_dt", "get_status") if op in claims.get("scopes", [])]
             if not allowed:
                 return None
-            self.service.oauth(token, allowed[0], self.service.clock())
+            # Provider validity checks may perform bounded network I/O.
+            claims = await asyncio.to_thread(self.service.oauth, token, allowed[0], self.service.clock())
             return AccessToken(token=token, client_id=claims.get("client_id", "founder-client"),
                                scopes=claims["scopes"], expires_at=int(claims["exp"]),
                                subject=claims["sub"], claims=claims)
@@ -124,8 +125,16 @@ def create_gateway(service, *, public_url, authorization_server):
 
 
 def build_approved_gateway(*, database_url, namespace, daemon_token, scope, public_url,
-                           authorization_server, jwks_uri):
+                           authorization_server, jwks_uri, workos_clients=None,
+                           introspection_client_secret=None, introspection_timeout=3.0):
     """Explicit host factory; call only under an approved environment assignment."""
-    verifier = JWTClaimsVerifier(jwks_uri=jwks_uri, issuer=scope["issuer"], audience=scope["audience"])
+    from s0_workos import WorkOSClaimsVerifier, WorkOSIntrospection, issuer_origin
+    origin = issuer_origin(scope["issuer"])
+    if jwks_uri != origin + "/oauth2/jwks" or authorization_server != scope["issuer"]:
+        raise ValueError("WorkOS discovery, signature and introspection issuers must agree")
+    introspect = WorkOSIntrospection(issuer=scope["issuer"], clients=workos_clients,
+        client_secret=introspection_client_secret, timeout=introspection_timeout)
+    signed = JWTClaimsVerifier(jwks_uri=jwks_uri, issuer=scope["issuer"], audience=scope["audience"])
+    verifier = WorkOSClaimsVerifier(signed, introspect, scope=scope, clients=workos_clients)
     service = CommandService(database_url, namespace, time.time, verifier, daemon_token, scope)
     return create_gateway(service, public_url=public_url, authorization_server=authorization_server)

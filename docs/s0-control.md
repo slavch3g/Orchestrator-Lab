@@ -86,16 +86,72 @@ deduplication in either RPC-response order. Conflicting starts still hold.
 
 ## Preparing the separately authorized live environment
 
-The founder still selects/approves the OAuth provider, its registered client,
-HTTPS endpoint/callback, test-secret injection, Railway resources, spend envelope
-and each deployment. `build_approved_gateway` takes those supplied values; it
-chooses no provider and changes no account. Remote OAuth discovery advertises
-the supplied authorization server. The server verifies RS256 signatures using
-that provider's HTTPS JWKS and requires exact issuer/audience, expiry, allowlisted
-founder subject, founder role, operation scope, current consent and revocation.
-Provider-specific claims must satisfy this explicit contract; an unsupported
-mapping holds rather than inferring authority. A dedicated daemon credential
-never acts as founder authority. Secrets remain outside role context and logs.
+WorkOS AuthKit staging is selected for this trial. Compatibility and the actual
+ChatGPT registration remain unverified. `build_approved_gateway` requires explicit
+WorkOS client configuration and a securely injected introspection credential;
+missing configuration fails before storage initialization. It changes no account.
+Separate endpoint/callback, secret, resource, spending and revision-specific
+deployment permissions remain applicable. A reviewed or previously approved
+deployment revision does not approve deploying a later correction.
+
+WorkOS signs the authorization ID as `sid`, rather than the prototype's internal
+`consent` field. Preserve the existing signed founder-role requirement; do not
+invent a role or configure unsupported consent/revocation template inputs.
+The [WorkOS claims contract](https://workos.com/docs/authkit/connect/token-claims)
+and [introspection reference](https://workos.com/docs/reference/workos-connect/introspection)
+govern the adapter. Signature, exact issuer/audience, founder subject, expiry and
+signed operation scopes still qualify the token before current grant evidence.
+
+Operator prerequisites, to verify separately before any live setup:
+
+1. Establish the actual token client's registration and authentication method in
+   the intended staging environment. Do not infer it from ChatGPT's name or from
+   documentation examples. CIMD, DCR and predefined clients are possible under
+   the [OpenAI OAuth contract](https://developers.openai.com/plugins/build/auth).
+2. Select `WorkOSClientConfig(token_client_id=..., introspection_client_id=...,
+   mode=...)`. `first_party_public` requires a verified public token client and
+   a separate first-party introspecting application in that same environment.
+   `own_confidential` requires the token client to introspect its own tokens,
+   with equal client IDs and its own available client secret. Credentials from
+   another first-party app cannot check confidential-client tokens. Unknown
+   registration, unavailable own credentials or no supported combination means
+   HOLD for a founder decision; do not change provider/client settings or weaken
+   checks to force compatibility.
+3. Bind `scope['client_id']` to that approved token client, `scope['founder']` to
+   the exact approved subject and `scope['consent']` to the verified trial `sid`.
+   Scope is immutable in its PostgreSQL namespace. Use a newly authorized
+   disposable namespace if its scope changes; never overwrite existing evidence.
+4. Supply `workos_clients`, `introspection_client_secret` and, optionally,
+   `introspection_timeout` to `build_approved_gateway`. Discovery must use the
+   exact configured issuer; JWKS must be its `/oauth2/jwks`. The server posts to
+   that issuer's `/oauth2/introspection`, never to a location selected by token
+   contents. The client secret stays in secure server configuration, outside
+   PostgreSQL scope, prompts, tracked files and logs. No real values are supplied
+   by these notes or tests.
+
+Each check is one HTTPS form POST using the introspecting application's ID and
+secret, the received access token and `token_type_hint=access_token`. It has no
+redirects, retries or positive validity cache; the total deadline defaults to
+three seconds (maximum five), and the response is capped at 32 KiB. Unknown or
+invalid responses fail closed without exposing provider bodies or credentials.
+
+Require `active: true` and access-token type. Introspection must match signed
+issuer, audience, subject, token client, `sid`, token ID and expiry. Compare any
+additional supplied role, scope, organization or issue-time evidence too. The
+service derives its internal consent/revocation fields only after these checks;
+missing evidence never defaults to active. Both `start_dt` and `get_status`
+recheck current validity, including after the locked PostgreSQL consent check.
+No role/identity/scope authority is synthesized. The dedicated daemon credential
+and PostgreSQL revocation gate remain independent and unchanged.
+
+For later separately authorized revocation validation, distinguish Connect
+authorization from login sessions or individual refresh tokens. WorkOS documents
+that deleted authorization makes its access tokens inactive under introspection,
+even while local JWT verification could succeed; renewed consent has a new
+`sid`. See [WorkOS authorization lifetimes](https://workos.com/docs/authkit/mcp#token-and-authorization-lifetimes).
+These are operating prerequisites, not permission to revoke anything or a claim
+of verified staging compatibility. All current adapter tests use synthetic
+provider responses and tokens; only PostgreSQL persistence is real.
 
 Serve the returned ASGI app using a single HTTPS application process and private
 PostgreSQL. Configure the approved edge and ASGI server to trust only its known
