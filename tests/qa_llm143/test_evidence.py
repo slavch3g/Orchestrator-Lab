@@ -33,6 +33,19 @@ class FixtureChecks(unittest.TestCase):
                         min(a["claim_exit"], b["claim_exit"]))
         self.assertEqual(sum(x["accepted"] for x in (a, b)), 1)
 
+    def test_loser_has_a_separate_receipt_bound_to_its_common_preclaim_state(self):
+        r = evidence(True)
+        winner, loser = r["race"]["submissions"]
+        source = loser["receipt"]
+        self.assertNotIn("receipt", winner, "preserve the winner's existing handoff source")
+        self.assertNotEqual(source["id"], r["handoffs"][1]["receipt"]["id"])
+        self.assertTrue(source["persisted"])
+        self.assertEqual(source["comment"], loser["comment"]["id"])
+        self.assertEqual(source["digest"], digest(loser["comment"]["body"]))
+        self.assertEqual(source["assignment"], r["assignments"][1]["assignment"])
+        self.assertEqual(source["version"], loser["version"])
+        self.assertEqual(source["version"], winner["version"])
+
     def test_history_is_independent_paged_and_preserves_prior_turn(self):
         inv, hist = pages()
         self.assertNotIn(("before", "synthetic-q", None), hist)
@@ -91,6 +104,42 @@ class EvidenceChecks(unittest.TestCase):
     def test_contested_run_requires_one_winner_one_intent_one_a3_turn(self):
         result, _ = self.assess(evidence(True))
         self.assertEqual((result["verdict"], result["starts"]), ("PASS", 3))
+
+    def test_losing_receipt_is_required_despite_registration_and_validity_flags(self):
+        r = evidence(True)
+        self.assertTrue(r["race"]["submissions"][1]["registered"])
+        self.assertTrue(r["race"]["submissions"][1]["individually_valid"])
+        del r["race"]["submissions"][1]["receipt"]
+        self.held(r)
+
+    def test_losing_receipt_must_match_its_comment_digest_and_a2(self):
+        for field, value in (("comment", "synthetic-foreign"), ("digest", "0" * 64),
+                             ("assignment", "synthetic-foreign-a2")):
+            r = evidence(True)
+            r["race"]["submissions"][1]["receipt"][field] = value
+            with self.subTest(field=field):
+                self.held(r)
+
+    def test_losing_receipt_cannot_reuse_the_winner_source_or_receipt_id(self):
+        r = evidence(True)
+        r["race"]["submissions"][1]["receipt"] = clone(r["handoffs"][1]["receipt"])
+        self.held(r)
+        r = evidence(True)
+        r["race"]["submissions"][1]["receipt"]["id"] = r["handoffs"][1]["receipt"]["id"]
+        self.held(r)
+
+    def test_losing_receipt_must_be_a_persisted_source(self):
+        for value in (False, None, 0):
+            r = evidence(True)
+            r["race"]["submissions"][1]["receipt"]["persisted"] = value
+            with self.subTest(persisted=value):
+                self.held(r)
+
+    def test_losing_receipt_from_a_conflicting_starting_version_holds(self):
+        r = evidence(True)
+        r["race"]["submissions"][1]["receipt"]["version"] = 99
+        self.assertEqual(r["race"]["submissions"][1]["version"], 2)
+        self.held(r)
 
     def test_each_required_top_level_source_is_mandatory(self):
         for key in evidence():

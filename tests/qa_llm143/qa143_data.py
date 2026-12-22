@@ -136,6 +136,12 @@ def evidence(contested=False):
             "a3_starts": 1, "a3_turns": ["synthetic-turn-3"],
             "replay": {"starts": 0, "transitions": 0, "counter_delta": 0, "observed": True},
         }
+        # A separate synthetic source is required for the losing registration.
+        # The winner continues to use its existing handoff receipt unchanged.
+        loser = result["race"]["submissions"][1]
+        loser["receipt"] = {"id": "synthetic-receipt-loser", "persisted": True,
+                            "comment": loser["comment"]["id"], "digest": loser["digest"],
+                            "assignment": loser["assignment"], "version": loser["version"]}
     return result
 
 

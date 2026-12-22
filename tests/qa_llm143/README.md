@@ -134,6 +134,14 @@ A3 turn. Validate both actual payloads and receipts. Duplicate delivery of one
 comment, sequential requests or a loser rejected before reaching the common
 pre-claim state do not prove contention. Retain the harmless replay observation.
 
+The synthetic losing submission supplies its own persisted receipt, with a
+distinct ID and matching comment, returned-body digest, A2 and common starting
+version. The winner keeps its existing handoff receipt source. Flags alone,
+missing or foreign sources, reused receipt IDs, unpersisted registrations and a
+receipt contradicting the common starting version must HOLD. Production must
+persist and export both registrations; synthetic receipt data cannot prove that
+the corresponding live operations happened.
+
 `read_inventory(phase, cursor)` returns threads and next_cursor;
 `read_history(phase, thread, cursor)` returns turns and next_cursor. Both are
 independent observer sources, not reconstructed from dispatch callbacks. Fully

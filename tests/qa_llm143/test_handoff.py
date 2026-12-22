@@ -339,6 +339,30 @@ class HandoffChecks(unittest.TestCase):
                        self.trial.scoped_credential(active["assignment"])):
             self.assertNotIn(secret, rows)
 
+    def test_two_a2_registration_receipts_persist_and_export_before_either_claim(self):
+        _, a2, _ = self.advance_to_plan()
+        self.settle(a2)
+        first = self.put(a2, "synthetic-return-one")
+        second = self.put(a2, "synthetic-return-two", evidence=["synthetic-other-evidence"])
+        receipts = [self.register(c)["receipt"] for c in (first, second)]
+        self.assertEqual(len({r["id"] for r in receipts}), 2)
+        rows = self.stored_rows()
+        for c, receipt in zip((first, second), receipts):
+            self.assertTrue(receipt["persisted"])
+            self.assertEqual(receipt["comment"], c["id"])
+            self.assertEqual(receipt["digest"], digest(c["body"]))
+            self.assertEqual(receipt["assignment"], a2["assignment"])
+            self.assertEqual(receipt["version"], 2)
+            for value in (receipt["id"], c["id"], digest(c["body"])):
+                self.assertIn(value, rows)
+        other = self.open_trial()
+        try:
+            exported = other.snapshot()["receipts"]
+            for receipt in receipts:
+                self.assertIn(receipt, exported)
+        finally:
+            other.close(drop=False)
+
 
 class RedactionChecks(unittest.TestCase):
     def test_existing_production_sanitizer_removes_nested_private_fields(self):
