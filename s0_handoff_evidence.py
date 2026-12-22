@@ -7,6 +7,7 @@ No clock/history exception from another experiment is applied here.
 
 from copy import deepcopy
 import math
+import re
 
 from s0_contract import MODEL, sanitize
 from s0_evidence import need, pages, timestamp
@@ -27,6 +28,13 @@ def zero_window(window, audited=False):
     need(all(type(window[k]) is int and window[k] == 0 for k in ("starts", "transitions", "counter_delta")))
 
 
+def reported_settings(value, model, effort):
+    need(isinstance(value, dict))
+    need(value.get("model") in (None, model))
+    for field in ("effort", "reasoningEffort"):
+        need(value.get(field) in (None, effort))
+
+
 def bind_comment(handoff, scope, assignment, revision, version, next_assignment):
     comment = handoff["comment"]
     payload, body_digest = parse_comment(comment, scope, {**assignment, "index": version - 1}, revision)
@@ -42,6 +50,8 @@ def bind_comment(handoff, scope, assignment, revision, version, next_assignment)
         need(source["assignment"] == assignment["assignment"] and source["comment"] == comment["id"]
              and source["digest"] == body_digest)
     need(claim["accepted"] is True and type(claim["version"]) is int and claim["version"] == version)
+    if "version" in receipt:
+        need(type(receipt["version"]) is int and receipt["version"] == claim["version"])
     need(intent["id"] and intent["persisted"] is True and intent["winner"] == comment["id"]
          and intent["next_assignment"] == next_assignment["assignment"])
     return payload, body_digest
@@ -106,6 +116,19 @@ def assess_handoff(record, read_inventory, read_history):
             need(event["id"] and (event["id"] not in events or event == events[event["id"]]))
             need(sanitize(event) == event)
             timestamp(event["time"])
+            if any(k in event["payload"] for k in ("model", "effort", "reasoningEffort")):
+                assignment = next(a for a in assignments if a["assignment"] == event["assignment"])
+                need(all(event[k] == scope[k] for k in ("issue", "attempt", "workflow")))
+                need(event["thread"] == assignment["thread"] and event["turn"] == assignment["turn"])
+                reported_settings(event["payload"], assignment["requested_model"], assignment["requested_effort"])
+            if event["type"] == "request":
+                assignment = next(a for a in assignments if a["assignment"] == event["assignment"])
+                need(event["source"] == "runtime"
+                     and all(event[k] == scope[k] for k in ("issue", "attempt", "workflow")))
+                need(event["thread"] == assignment["thread"] and event["turn"] == assignment["turn"])
+                need(event["payload"]["request_thread"] == assignment["thread"]
+                     and event["payload"]["requested_model"] == assignment["requested_model"]
+                     and event["payload"]["requested_effort"] == assignment["requested_effort"])
             events[event["id"]] = event
         need(len([e for e in events.values() if e["type"] in KINDS]) == 15)
         required = []
@@ -156,7 +179,42 @@ def assess_handoff(record, read_inventory, read_history):
             need(row["terminal"] == "completed" and row.get("error") is None)
             need(row.get("assignment", a["assignment"]) == a["assignment"])
             need(timestamp(row["started_at"]) == required[index]["started"]["time"])
-            need(row.get("model") in (None, MODEL) and row.get("effort") in (None, scope["efforts"][a["role"]]))
+            reported_settings(row, a["requested_model"], a["requested_effort"])
+
+        # Native starts/history establish the actual turn, but do not report
+        # which comment was supplied. That reference comes from the real
+        # turn/start request boundary, not from an invented native field.
+        a3, returned = assignments[2], handoffs[1]
+        intent = returned["intent"]
+        binding = {"intent": intent["id"], "winner": returned["comment"]["id"],
+                   "digest": returned["registered_digest"]}
+        need(intent["digest"] == binding["digest"])
+        requests = [e for e in events.values() if e["type"] == "request"
+                    and e.get("assignment") == a3["assignment"]]
+        need(len(requests) == 1)
+        request = requests[0]
+        need(request["source"] == "runtime" and request["severity"].lower() == "info")
+        need(all(request[k] == scope[k] for k in ("issue", "attempt", "workflow")))
+        need(request["thread"] == a3["thread"] and request["turn"] == a3["turn"])
+        payload = request["payload"]
+        need(all(payload[k] == value for k, value in binding.items()))
+        need(payload["method"] == "turn/start" and payload["request_thread"] == a3["thread"]
+             and payload["requested_model"] == a3["requested_model"]
+             and payload["requested_effort"] == a3["requested_effort"])
+        need(isinstance(payload["request_digest"], str)
+             and re.fullmatch(r"[0-9a-f]{64}", payload["request_digest"]))
+        need(payload["comment_url"].startswith("https://linear.app/")
+             and payload["comment_url"].endswith("#comment-" + binding["winner"]))
+        if scope.get("fixture_url"):
+            need(payload["comment_url"] == scope["fixture_url"] + "#comment-" + binding["winner"])
+        when = timestamp(payload["requested_at"])
+        need(required[2]["dispatch"]["time"] <= when <= required[2]["started"]["time"])
+        need(when <= request["time"] <= required[2]["terminal"]["time"])
+        for kind in ("intent_committed", "dispatch", "started"):
+            observed = required[2][kind]["payload"]
+            need(all(observed[k] == value for k, value in binding.items() if k in observed))
+        native = new[(a3["thread"], a3["turn"])]
+        need(all(native[k] == value for k, value in binding.items() if k in native))
 
         need(set(r["negative_windows"]) >= NEGATIVES)
         for window in r["negative_windows"].values():

@@ -8,9 +8,45 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "qa_llm143"))
-from qa143_data import SCOPE, Clock, comment, digest, evidence, pages  # noqa: E402
+from qa143_data import SCOPE, Clock, comment, digest, evidence as qa_evidence, pages  # noqa: E402
 
 from s0_handoff import open_trial
+
+
+def execution_source(contested=False):
+    """Explicit synthetic wire input, independent of the handoff summaries.
+
+    Production captures these fields from its real RPC parameters/response.
+    This fixture is not a claim that a native runtime or live read happened.
+    """
+    from s0_handoff_runtime import GOVERNANCE, REQUEST_REFERENCE, request_evidence
+    from s0_handoff_service import canonical
+    attempt = "synthetic-contested" if contested else "synthetic-clean"
+    sent = comment(assignment="synthetic-a2", role="PLAN", recipient="QA", outcome="revalidated",
+                   session="synthetic-p", revision="b" * 64, identifier="synthetic-comment-b", attempt=attempt)
+    reference = {"intent": "synthetic-intent-3", "winner": "synthetic-comment-b", "digest": digest(sent["body"])}
+    instruction = (GOVERNANCE + " Read https://linear.app/synthetic/issue/SYNTHETIC-FIXTURE#comment-synthetic-comment-b"
+                   + " and execute only the authorized assignment." + REQUEST_REFERENCE + canonical(reference))
+    parameters = {"threadId": "synthetic-q", "model": "gpt-6.1-sol", "effort": "high",
+                  "input": [{"type": "text", "text": instruction}]}
+    proof = {**request_evidence(parameters), "requested_at": 131.25}
+    event = {"id": "synthetic-wire-request-3", "source": "runtime", "type": "request", "severity": "Info",
+             "time": 132.25, "issue": "SYNTHETIC-143", "attempt": attempt, "workflow": "s0.2",
+             "assignment": "synthetic-a3", "thread": "synthetic-q", "turn": "synthetic-turn-3", "payload": proof}
+    return event, parameters
+
+
+def evidence(contested=False):
+    """DEV positive fixture supplies the new execution source; QA1 stays intact."""
+    record = qa_evidence(contested)
+    event, _ = execution_source(contested)
+    record["events"].append(event)
+    # Explicit synthetic persisted-state input, including the production field
+    # omitted by the old QA fixture. No assessor fills missing evidence itself.
+    record["handoffs"][1]["intent"]["digest"] = event["payload"]["digest"]
+    if contested:
+        record["race"]["durable_intents"][0]["digest"] = event["payload"]["digest"]
+    return record
 
 
 class Harness:

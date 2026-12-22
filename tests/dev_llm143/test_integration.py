@@ -149,6 +149,10 @@ class IntegrationChecks(unittest.TestCase):
         self.assertEqual(len(settled), 3)
         self.assertEqual(sum(m == "turn/start" for m, p in rpc.calls), 3)
         self.assertEqual(sum(e["type"] == "started" for e in events), 3)
+        requests = [e for e in events if e["type"] == "request"]
+        self.assertEqual(len(requests), 2)
+        for request in requests:
+            self.assertIn(request, state["audit"])
         self.assertIsNone(state["active"])
         self.assertFalse(state["held"])
         self.assertEqual(state["counters"]["QA>PLAN"], 1)

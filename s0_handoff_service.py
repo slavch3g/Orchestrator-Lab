@@ -435,7 +435,7 @@ class HandoffService:
                         "event scope mismatch")
                 require(all(k in event for k in ("id", "source", "severity", "type", "time", "payload"))
                         and event["id"] and event["source"] in ("runtime", "daemon")
-                        and event["type"] in ("started", "terminal", "native_terminal", "idle", "usage", "helper"),
+                        and event["type"] in ("started", "terminal", "native_terminal", "idle", "usage", "helper", "request"),
                         "invalid runtime event")
                 require(type(event["time"]) in (int, float) and math.isfinite(event["time"]), "invalid event time")
                 assignment = next((x for x in state["assignments"] if x["assignment"] == event.get("assignment")), None)

@@ -17,7 +17,7 @@ import httpx
 
 from s0_client import model_page
 from s0_contract import MODEL, ROLE_PAIRS, guarded_start, sanitize
-from s0_handoff_service import BINDINGS, EDGES, Denied, HandoffService, canonical, digest, require
+from s0_handoff_service import BINDINGS, EDGES, Denied, HandoffService, canonical, digest, distinct_object, require
 from s0_probe import IndependentHistory  # Reuse the full independent observer.
 
 
@@ -25,6 +25,29 @@ GOVERNANCE = ("Retrieve, verify and follow current founder-approved MVP Design Q
               "LLM-122/125/127, the handoff amendment, all later approved amendments and PLAN §9, "
               "including decision recording. Require identical compliance in every delegation. "
               "Use one existing Agent phase, preserve milestone and approved labels, and read back every write.")
+REQUEST_REFERENCE = "\nHandoff evidence: "
+
+
+def request_evidence(parameters):
+    """Extract references from the actual outgoing RPC input, never a summary.
+
+    Only its digest, explicit settings and reference are exported. No raw input,
+    prompt, credentials or private runtime directory enters the evidence sink.
+    The caller adds the native turn from the actual RPC response/notification.
+    """
+    require(len(parameters["input"]) == 1 and parameters["input"][0]["type"] == "text", "one scoped input required")
+    instruction, encoded = parameters["input"][0]["text"].rsplit(REQUEST_REFERENCE, 1)
+    reference = json.loads(encoded, object_pairs_hook=distinct_object)
+    require(set(reference) == {"intent", "winner", "digest"}
+            and all(isinstance(v, str) and v for v in reference.values()), "complete outgoing handoff reference required")
+    suffix = " and execute only the authorized assignment."
+    require(instruction.endswith(suffix), "scoped instruction required")
+    url = instruction.rsplit(" Read ", 1)[1][:-len(suffix)]
+    require(url.startswith("https://linear.app/") and url.endswith("#comment-" + reference["winner"]),
+            "outgoing URL/reference conflict")
+    return {**reference, "comment_url": url, "method": "turn/start", "request_digest": digest(canonical(parameters)),
+            "request_thread": parameters["threadId"], "requested_model": parameters["model"],
+            "requested_effort": parameters["effort"]}
 
 
 class LinearFixture:
@@ -283,7 +306,8 @@ class HandoffRuntime:
     def settings(self, value):
         effort = self.active["intent"]["effort"]
         require(value.get("model") in (None, MODEL)
-                and value.get("effort", value.get("reasoningEffort")) in (None, effort), "reported settings mismatch")
+                and all(value.get(k) in (None, effort) for k in ("effort", "reasoningEffort")),
+                "reported settings mismatch")
 
     def __call__(self, intent):
         require(not self.held and intent["assignment"] not in self.used and len(self.used) < 3,
@@ -328,12 +352,20 @@ class HandoffRuntime:
                 require(isinstance(reference, str) and reference.startswith("https://linear.app/"),
                         "exact authorized addressed comment URL required")
                 instruction = GOVERNANCE + " Read " + reference + " and execute only the authorized assignment."
-                response = self.rpc.call("turn/start", {"threadId": value["thread"], "model": MODEL,
-                    "effort": value["effort"], "input": [{"type": "text", "text": instruction}]})
+                if intent["winner"]:
+                    instruction += REQUEST_REFERENCE + canonical({"intent": intent["id"], "winner": intent["winner"],
+                                                                  "digest": intent["digest"]})
+                parameters = {"threadId": value["thread"], "model": MODEL, "effort": value["effort"],
+                              "input": [{"type": "text", "text": instruction}]}
+                proof = request_evidence(parameters) if intent["winner"] else None
+                requested_at = self.clock()
+                response = self.rpc.call("turn/start", parameters)
                 turn = response["turn"]["id"]
                 require(self.active["turn"] in (None, turn), "native turn conflict")
                 self.active["turn"] = turn
                 self.settings(response["turn"])
+                if proof is not None:
+                    self.event("request", {**proof, "requested_at": requested_at})
 
             require(guarded_start(self.facts, lambda c: model_page(self.rpc, c), ROLE_PAIRS, request, dispatch),
                     "supported explicit model/effort required")
@@ -410,11 +442,13 @@ class HandoffRuntime:
             require(not a["started"], "extra native start")
             a["started"] = True
             self.settings(p["turn"])
-            self.event("started", {"model": p["turn"].get("model"), "effort": p["turn"].get("effort")})
+            self.event("started", {k: p["turn"].get(k) for k in ("model", "effort", "reasoningEffort")})
         elif method == "turn/completed":
             require(a["terminal"] in (None, p["turn"]), "conflicting native terminal")
+            self.settings(p["turn"])
             a["terminal"] = p["turn"]
-            self.event("native_terminal", {"state": p["turn"]["status"], "error": p["turn"].get("error")})
+            self.event("native_terminal", {"state": p["turn"]["status"], "error": p["turn"].get("error"),
+                **{k: p["turn"].get(k) for k in ("model", "effort", "reasoningEffort")}})
         elif method == "thread/status/changed" and p["status"]["type"] == "idle":
             if a["started"]:
                 a["idle"] = True
