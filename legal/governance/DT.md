@@ -10,11 +10,22 @@
 
 Deliver a planned, authorized issue against its acceptance criteria using explicitly selected roles and a predefined workflow. [PLAN](../roles/PLAN.md) specifies the issue, required roles, routing, execution prerequisites, permission requirements, models/reasoning and estimates. The owner authorizes execution and retains reserved scope, merge and deployment decisions. Do not request redundant approval for routine work already authorized. Planned is specification readiness, not authorization or proof that dependencies are complete.
 
-The project profile defines mandatory roles, stages and verification gates. The deterministic workflow engine routes authorized assignments. SUP offers optional exception support. For development, QA1 challenges readiness, prepares the issue branch from the approved target before tracked test writes and hands off the baseline, test revision, suite and findings to DEV. DEV implements. REV reviews the actual candidate. QA2 independently determines expected behavior and verifies the final result. Other work uses the roles and gates selected by PLAN. LOG and RETRO remain outside delivery gates. PLAN may refine a specification within a bounded correction assignment without becoming an implementation agent.
+The project profile defines mandatory roles, stages and verification gates. The deterministic workflow engine routes authorized assignments. SUP handles authorized escalations or independently reviews transitions in active supervision. For development, QA1 challenges readiness, prepares the issue branch from the approved target before tracked test writes and hands off the baseline, test revision, suite and findings to DEV. DEV implements. REV reviews the actual candidate. QA2 independently determines expected behavior and verifies the final result. Other work uses the roles and gates selected by PLAN. LOG and RETRO remain outside delivery gates. PLAN may refine a specification within a bounded correction assignment without becoming an implementation agent.
 
 ## 2. Initialization contract
 
 Before starting, the authorized execution mechanism checks issue identity, recorded Planned readiness, dependencies, authorization, versioned machine-readable workflow where required by project, execution prerequisites, role assignments, execution configuration and applicable project constraints. PLAN assesses specification quality and subsequent amendments. The orchestrator routes authenticated outcomes and context; it does not substantively judge agent work. No work outside the authorized issue. On-site configuration and checks belong to the execution mechanism, with required operations delegated to authorized agents where direct access is prohibited.
+
+### Assignment checklist
+
+For Orchestrator, follow [MVP Q20](../docs/Orchestrator%20MVP%20Design.md#q20--linear-lifecycle-and-labels) and all founder-approved amendments. This checklist applies to new and retained assignments, including corrections and reporting.
+
+1. **Take ownership first.** Verify authority, current issue, assignment, role, procedure and exclusive ownership. Immediately set and read back `Active role`, `Agent phase` and status before detailed reads, checkout work or CI. Preserve unrelated labels. Verify phase changes as they happen. Advisory SUP and source-issue reporting never take over delivery labels.
+2. **Read the assigned files.** For a routed assignment, use the exact authorized comment and file versions. Compare issue, scope, revision, sender, intended recipient, workflow and applicable decisions. Never choose by filename or timestamp. Retrieve the applicable files before substantive work. For a fresh QA2, open only the safe assignment, specification, decisions and clean prompt until expectations are recorded. Then retrieve the detailed handoff and evidence before verification.
+3. **Assess this assignment.** Use one §4 verdict on the first line of both the final response and Linear outcome, with the addressed prefix where applicable. Give the reason, evidence, outstanding findings and next action. Preserve separate workflow events, correction counts, approval gates and overall issue state.
+4. **Attach and check.** For an issue assignment use the [file templates](Assignment%20templates.md). Attach a complete, sanitized `HANDOFF.md` to the corresponding Linear issue for every completed assignment, including blocked outcomes. Attach `PROMPT.md` only when responsible for the next prompt. Upload each version separately, retain prior versions and verify the issue association, intended access and retrieved content against the originals. Keep credentials, raw session data and private paths out. Read-only reviewers may publish these issue artifacts without editing the checkout.
+5. **Release and report.** Only the current lifecycle owner clears its Active role, sets the applicable Q20 wait or completion state and verifies both while still authorized. If ownership has changed, stop and reconcile. Source-issue reporting leaves these fields untouched. Post one addressed outcome with links to the exact attachments, verify the saved comment and complete required authenticated registration. Stop lifecycle writes. The next role requires sender settlement and a separate authorized activation.
+6. **Reconcile failures.** Missing, changed, inaccessible or conflicting inputs stop the affected transition. Read back uncertain uploads, updates and comments before any retry. Retry a transient failure only after confirming no effect and continued ownership, subject to the applicable retry policy. Escalate unresolved errors with the observed state. If publication itself fails, report `BLOCKED` through the authorized private channel and preserve the evidence. Never claim a successful transfer or blindly post a second outcome.
 
 Each first role invocation receives its role contract, common/project governance, issue specification and relevant comments, workflow diagram and permitted recipients, repository and approved target branch (where applicable), planned model/reasoning, permissions, and relevant evidence. On first QA2 activation, supply the approved specification and amendments before exposing the suite or QA1’s expected answers. Use versioned references and retrieve only through authorized mechanisms; verify source availability. Do not substitute unsupported models or assume permissions from a comment. A resumed session receives new instructions, findings and relevant context changes rather than an unnecessary repetition of all initial context; each activation receives a fresh assignment ID independent of the retained session identity.
 
@@ -40,13 +51,19 @@ Every Orchestrator issue delegation, including a resume, must explicitly carry t
 
 For development, [PLAN writes the initial QA1 prompt](../roles/PLAN.md#initial-qa1-comment) before an attempt exists. Only a founder-authorized start can dispatch it. Bind the exact comment and its content to the approved issue and workflow version at start. Hold on a missing, changed or ambiguous reference. Posting the comment cannot trigger execution or consume a correction.
 
-During delivery, the outgoing role writes the next prompt in its addressed Linear handoff. The daemon monitors Linear and validates the registered handoff under §4 before dispatch. Idle sessions do not poll Linear. The recipient retrieves the prompt directly. Use a fixed instruction with the exact comment link for both automated dispatch and manual relay. The daemon never generates task text.
+The founder-approved [supervision mode](https://linear.app/ai-reference-library/issue/LLM-162) determines who supplies the files for a delivery transition.
 
-> Retrieve, verify and follow current founder-approved MVP Q20 on `main`, all approved amendments and PLAN §9. Require the same in further delegations. Read `{comment_url}` and execute only the authorized assignment.
+- **Escalation-only.** For a normal transition the outgoing role attaches both files. Involve SUP only when the correction allowance is exhausted and another correction is needed. Retain the original prompt when an extension is approved. Preserve mandatory stops and founder decisions.
+- **Active supervision.** DEV, REV and QA attach the handoff alone. After settlement, assigned SUP reviews it independently and attaches its own assessment in `HANDOFF.md` and the next scoped `PROMPT.md` when a transition is permitted. Link the original handoff intact alongside SUP’s files. No direct bypass.
+- **Terminal or waiting result.** Omit a next prompt when none is assigned. A file never creates an assignment. The applicable route and authority still govern manual S0 coordination.
 
-- **Outgoing role.** Name the recipient, fresh or retained session, task, exact candidate and base where relevant, evidence to return and stop condition. Link each applicable approval, amendment or waiver directly in the private handoff. State the affected criterion, the limits of each exception and what still must pass. Carry these references into the prompt, including on reassessment.
-- **Incoming role.** On every activation, verify the current specification and decision comments against the handoff before judging results. Check whether later decisions replace all or part of an earlier one. Apply verified waivers even if the handoff omitted them. Keep every unaffected check mandatory. Stop and report unresolved conflicts.
-- **Linear ownership.** Include the instruction above and name the recipient’s starting phase and the required state for each applicable outcome. On takeover, the active lifecycle owner immediately sets and reads back the permitted status and phase. Repeat on activity changes and before the final addressed comment. Report the verified state in the handoff. If a write or readback fails, report it and do not advance. Preserve milestone, stage and Planned as applicable. Report-only roles never take over delivery labels.
+The designated author follows the instructions below. Keep one authoritative prompt file. The daemon transports the exact reference without writing prompts, inspecting project files or editing Linear. Use this relay for automated or manual delivery. For a fresh QA2, first supply a safe reference to the specification, approved decisions and clean prompt only. Defer the full outcome and evidence links until independent expectations are recorded.
+
+> Retrieve, verify and follow the latest founder-approved MVP Q20 on `main`, all later amendments and PLAN §9. Require the same in further delegations. Verify the assignment and ownership, then immediately set and read back the permitted role and phase. Follow the DT assignment checklist and retrieve the exact files from `{authorized_reference}`. Fresh QA2 must record independent expectations before opening the detailed outcome, tests or result evidence. Execute only the authorized assignment.
+
+- **Prompt author.** Name the recipient, fresh or retained session, task, exact candidate and base where relevant, evidence to return and stop condition. Link each applicable approval, amendment or waiver directly in the private handoff. State the affected criterion, the limits of each exception and what still must pass. Carry these references into the prompt, including on reassessment.
+- **Incoming role.** After pickup and the applicable QA2 staging step, verify the current specification and decision comments against the handoff before judging results. Check whether later decisions replace all or part of an earlier one. Apply verified waivers even if the handoff omitted them. Keep every unaffected check mandatory. Stop and report unresolved conflicts.
+- **Linear ownership.** Include the instruction above and name the recipient’s starting phase and the required state for each applicable outcome. On takeover, the active lifecycle owner immediately sets and reads back the permitted status and phase. Repeat on activity changes and before the final addressed comment. Report the verified state in the addressed comment. If a write or readback fails, report it and do not advance. Preserve milestone, stage and Planned as applicable. Report-only roles never take over delivery labels.
 
 ## 3. Responsibilities and permission boundaries
 
@@ -59,13 +76,13 @@ Permissions are explicitly assigned, issue-scoped and revocable under owner auth
 | DEV | Raise ambiguity | Own application changes | Own implementation tests, read and run independent tests | Candidate CI and PR when active | Only when separately authorized |
 | REV | Read | Read only | Read/run only | Technical review and addressed findings | No |
 | QA1 | Challenge readiness | Read only, prepare branch where assigned | Own independent tests and checklist | Branch and test handoff, candidate CI and PR when active | No |
-| QA2 | Derive expectations before reading tests | Read only | Read and run, no file edits | Independent acceptance, applicable live validations, required final CI and approval request | No |
-| SUP | Advisory exception analysis | No by default | No by default | Inspect evidence within permission | No independent authorization |
+| QA2 | Derive expectations before reading tests | Read only | Read and run, no checkout edits | Independent acceptance, applicable live validations, required final CI and approval request | No |
+| SUP | Assigned review or escalation | No by default | No by default | Inspect evidence within permission | No independent authorization |
 | LOG | Read | Read only if permitted and necessary | Read evidence | Persist factual reports; publish under the approved project reporting policy | No |
 | RETRO | Read | Read only if permitted and necessary | Read evidence | Persist reports, publish under approved project policy and recommend changes | No |
 | Orchestrator | Route predefined work and context | No direct code changes or repository operations | No direct test operations | Consume authorized outcome evidence | Trigger authorized agent; no direct integration |
 
-Do not change approved acceptance criteria to make a failing result pass. Each author changes only files within its assigned scope and records the reason and revision for corrections. QA2 may report defects but must never edit files. Never weaken the test oracle to conceal a failure. The project determines whether role boundaries are behavioral context instructions or additional technical restrictions. Do not claim prompt-based permissions create isolation or guarantee compliance. Distinguish role instructions from authenticated control-plane authorization. No role grants itself permissions.
+Do not change approved acceptance criteria to make a failing result pass. Each author changes only files within its assigned scope and records the reason and revision for corrections. QA2 may report defects but must never edit the checkout. Never weaken the test oracle to conceal a failure. The project determines whether role boundaries are behavioral context instructions or additional technical restrictions. Do not claim prompt-based permissions create isolation or guarantee compliance. Distinguish role instructions from authenticated control-plane authorization. No role grants itself permissions.
 
 ## 4. Handoffs and transitions
 
@@ -74,25 +91,25 @@ PLAN defines ordered and conditional transitions for each issue. Agents know the
 ```text
 [REV → DEV] CHANGES_REQUESTED
 Issue: <issue identifier>
-Attempt: <attempt identifier>
+Files: <exact HANDOFF.md link> · <exact PROMPT.md link when assigned>
 Revision: <reviewed revision>
 Findings: <blocking/advisory findings and evidence links>
 Requested action: <bounded correction>
-Governance: Retrieve, verify and comply with the current approved tracker procedure, amendments and PLAN §9, including all further delegations.
+Governance: Retrieve, verify and follow the latest founder-approved MVP Q20, approved amendments and PLAN §9. Require the same in every further delegation.
 ```
 
 The orchestrator checks the author/session identity, assigned role, issue/attempt, expected current step, permitted recipient, outcome and relevant revision before accepting a transition. This is a routing and authorization check, not an assessment of the substance or quality of another agent's work. A free-text comment, label or apparent sender name alone cannot authorize an action. Invalid, stale or duplicate handoffs must not start another agent or reset counters. Persist correlation and accepted transition state. Where the project requires assignment-bound handoffs, accept at most one valid outcome/transition per unique current assignment even if multiple comment IDs/hashes or stale prior turn results arrive. Exact schema, authentication and idempotency mechanisms are project execution-design decisions.
 
 Delivery agents post evidence and addressed outcomes, not arbitrary instructions to other roles. Under self-managed delivery, the active role completes and verifies permitted issue status/phase updates before posting its final handoff, then stops lifecycle writes while idle. The next assigned role takes ownership when activated. Exact transition and failed-write handling belong to the project execution design. Where authenticated comment registration is required, the active role posts the final structured comment and registers its ID and content digest with the control plane using its session credential. Route only matching, authorized, nonduplicate handoffs. Detailed technical findings belong in the designated review artifact; link them from the issue handoff. No claim of independent verification without evidence.
 
-REV, QA1 and QA2 use four handoff outcomes. Keep these separate from tracker labels.
+Every assigned role uses these four outcomes for its own scope, including PLAN, DEV, QA1, REV, QA2, SUP, LOG and RETRO. Keep assessments separate from tracker labels and protocol events. A DEV pass leaves technical review and acceptance pending. A reporting verdict concerns the report alone.
 
 | Outcome | Meaning |
 |---|---|
-| PASS | All applicable criteria for this review or verification are satisfied; no remaining findings. |
+| PASS | All applicable assignment objectives are met with no remaining findings. |
 | PASS_WITH_NOTES | All applicable criteria are satisfied; only advisory findings remain. |
 | CHANGES_REQUESTED | Blocking findings remain and a correction cycle is available. |
-| BLOCKED | Required verification cannot be completed, or blocking findings remain after the applicable correction limit is exhausted. |
+| BLOCKED | Required work cannot be completed or advanced, or blocking findings remain after the applicable correction limit is exhausted. |
 
 Both passing outcomes may advance to the next permitted gate with evidence. A blocked outcome must not trigger another automatic correction at exhaustion. Exact protocol encoding and outcome-to-state mapping are project execution-design decisions.
 
@@ -167,7 +184,7 @@ When required gates pass and the work is promoted for owner approval, apply the 
 
 ## 6. Status, records and completion
 
-Retrieve and verify the latest owner-approved lifecycle and amendments before tracker work. Every issue-related delegation must explicitly require compliance with that procedure and [PLAN §9](../roles/PLAN.md) decision recording. Never invent labels. On takeover, immediately set and verify the actual phase. Before handoff or pause, set and verify the waiting phase while still active. Preserve correction, blocker, CI, final approval and completion gates. An idle role makes no lifecycle writes. Keep valid milestone, stage, readiness and provenance labels.
+Retrieve and verify the latest owner-approved lifecycle and amendments before tracker work. Every issue-related delegation must explicitly require compliance with that procedure and [PLAN §9](../roles/PLAN.md) decision recording. Never invent labels. Follow the [assignment checklist](#assignment-checklist) for pickup, attachments and release. Preserve correction, blocker, CI, final approval and completion gates. An idle role makes no lifecycle writes. Keep valid milestone, stage, readiness and provenance labels.
 
 Record each new approved design decision separately on its owning issue and verify it. General decisions belong in the designated register. Keep specifications in descriptions and operational evidence in comments. Report material blockers, current state, role and next action.
 

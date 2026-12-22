@@ -75,23 +75,22 @@ flowchart TD
 
 All stages stop on a genuine blocker, unavailable required evidence or an unresolved finding with no correction allowance left. The owner who brings the candidate to green proceeds to the applicable review gate. A test-only pre-REV correction by QA1 goes directly to REV without another DEV activation. PR check failures follow the same ownership rules as pre-PR failures.
 
-PLAN supplies the actual issue-specific flow, required roles, allowed transitions and acceptance criteria. The diagram is an example of development with QA1 readiness and independent QA2 verification, REV when required. For non-development, respect any applicable approvals/integration; no automatic completion from merely a role exit. No mandatory SUP; optional exceptions only. LLM-126 adds automatic post-merge/cleanup LOG then RETRO in separate sequential sessions, after Done. Both remain available on demand. Reporting failures do not change delivery state or labels.
+PLAN supplies the actual issue-specific flow, required roles, allowed transitions and acceptance criteria. The diagram is an example of development with QA1 readiness and independent QA2 verification, REV when required. For non-development, respect any applicable approvals/integration; no automatic completion from merely a role exit. The diagram shows ordinary escalation-only routing. In active supervision each applicable delivery handoff passes through assigned SUP. The S0 probe actors remain separate. LLM-126 adds automatic post-merge/cleanup LOG then RETRO in separate sequential sessions, after Done. Both remain available on demand. Reporting failures do not change delivery state or labels.
 
 ## 3. Authenticated handoff
 
 Before issue work, retrieve and verify current MVP Q20 and approved amendments. Every issue-related delegation must explicitly require this procedure and PLAN §9 decision recording. The active agent updates and verifies permitted Linear status and phase before handing off or pausing. Set In Progress + Idle when authorized work awaits an agent, or In Progress + For approval when a founder decision is needed. Specific correction, blocked, CI, final review and completion rules take precedence. On activation the incoming or resumed role immediately sets and verifies its actual phase. DEV uses Investigating for intake and Coding for implementation. Testing applies while writing or running tests.
 
-The outgoing role verifies the waiting phase before posting its structured, addressed Linear comment. It registers the actual comment ID and content hash with Railway using its session-scoped credential. The daemon monitors Linear, checks the matching registration, authenticated current assignment, permitted outcome and recipient, and accepts at most one transition. It then triggers the authorized recipient. The daemon performs no technical evaluation or operational Linear writes. After handoff, the role stays idle without further lifecycle writes.
+Follow the [assignment checklist](../governance/DT.md#assignment-checklist). On activation, lifecycle owners verify Active role and Agent phase before detailed work. At release, verify the versioned `HANDOFF.md` and any required `PROMPT.md` on the issue, clear only your own role if assigned lifecycle ownership, verify the applicable state and post the addressed outcome. The same scope-specific verdict starts the agent’s final response and appears on the first line of the comment. The designated author follows the [supervision mode](../governance/DT.md#prompt-assembly).
 
-Illustrative logical payload (not frozen wire schema):
+The sender verifies the saved comment and registers the actual comment ID and content hash with Railway using its session-scoped credential. The daemon monitors Linear, checks the matching registration, authenticated current assignment, permitted outcome and recipient, and accepts at most one transition. Only after sender settlement may it trigger the authorized recipient. The daemon performs no technical evaluation or operational Linear writes. After handoff, the role stays idle without further lifecycle writes.
+
+Keep correlation identifiers in the authorized registration context. Example of an escalation-only comment for a permitted correction follows.
 
 ```text
 [REV → DEV] CHANGES_REQUESTED
 Issue: LLM-XXX
-DT: <dt-id>
-Attempt: <attempt-id>
-Session: <session-id>
-Assignment: <unique-assignment-id>
+Files: <exact HANDOFF.md link> · <exact PROMPT.md link when required>
 Workflow: <version>
 Candidate: <actual reviewed SHA>
 Action: <bounded correction>
@@ -103,7 +102,7 @@ Approved assignment boundary: maintain a versioned machine-readable workflow and
 
 ## 4. Transition and label contract
 
-Use the latest owner-approved Q20 and PLAN lifecycle rules. One active Agent phase; preserve applicable milestone, roadmap, provenance and Planned. Keep deferred S5 work under M2 and outside MVP acceptance. Use existing approved labels only, general In progress fallback when uncertain. Examples below show the normal mapping; no new labels.
+Use the latest owner-approved Q20 and PLAN lifecycle rules. Use at most one Active role and one Agent phase. Preserve applicable milestone, roadmap, provenance and Planned. Keep deferred S5 work under M2 and outside MVP acceptance. Use existing approved labels only, general In progress fallback when uncertain. The table shows normal status and phase mappings. In active supervision route each applicable transition through assigned SUP first. The owner column identifies who performs the update. Clear Active role at every release, including waits.
 
 | Stage/outcome | Current role owns update | Linear status + active phase | Next |
 |---|---|---|---|
@@ -116,6 +115,7 @@ Use the latest owner-approved Q20 and PLAN lifecycle rules. One active Agent pha
 | CI and PR checks | active QA1 or DEV | In Progress + CI | Correct under §5 or proceed to the applicable review |
 | Authorized work awaiting an agent | outgoing role | In Progress + Idle | Incoming role sets and verifies actual phase |
 | Required founder decision outside final review | outgoing role | In Progress + For approval | Founder |
+| Assigned supervision | SUP | In Progress + Supervising | Authorized recipient or founder decision |
 | Technical review | REV | In Progress + Reviewing | QA2 on pass, DEV on correction |
 | Independent final verification | QA2 | In Progress + Verifying / Testing / CI as applicable | Founder on all gates passed |
 | CHANGES_REQUESTED | requesting role | In Progress + Changes requested | Allowed correcting role |
@@ -126,7 +126,7 @@ Use the latest owner-approved Q20 and PLAN lifecycle rules. One active Agent pha
 | Authorized integration/cleanup | fresh DEV | In Progress + Clean-up when cleaning | Done after verified completion |
 | Completed approved work | active assigned role | Done, no active phase | None |
 
-PASS = all applicable criteria met without outstanding findings; PASS_WITH_NOTES = only advisory findings; CHANGES_REQUESTED = blocking findings with correction allowance; BLOCKED = required verification unavailable or blockers at exhaustion. These are handoff outcomes, not labels. Individual passing outcomes do not imply merge authorization. Planning-only completion requires artifacts and applicable founder approval, not a merge. Non-development completion uses specified acceptance and applicable approval gates. A session loss or connectivity failure is reported through control plane: daemon does not edit Linear labels. Recovery or continuation requires founder authorization.
+For every assigned role, PASS = all applicable criteria met without outstanding findings; PASS_WITH_NOTES = only advisory findings; CHANGES_REQUESTED = blocking findings with correction allowance; BLOCKED = required verification unavailable or blockers at exhaustion. These are handoff outcomes, not labels. Individual passing outcomes do not imply merge authorization. Planning-only completion requires artifacts and applicable founder approval, not a merge. Non-development completion uses specified acceptance and applicable approval gates. A session loss or connectivity failure is reported through control plane: daemon does not edit Linear labels. Recovery or continuation requires founder authorization.
 
 ## 5. Corrections and CI
 
