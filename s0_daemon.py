@@ -112,12 +112,20 @@ class Poller:
             for command_id in commands:
                 if self.held:
                     break
+                sent_at = self.clock()
                 accepted = self.call("POST", "/v1/commands/" + command_id + "/accept", {"daemon": self.daemon})
+                received_at = self.clock()
                 if accepted.get("accepted") is not True:
                     continue
                 command = accepted["command"]
                 self.active = command
-                self.emit(command, "dispatch", {"role": command["role"], "model": command["model"], "effort": command["effort"]})
+                payload = {"role": command["role"], "model": command["model"], "effort": command["effort"]}
+                if accepted.get("claim_event"):
+                    payload["claim_ack"] = {"event": accepted["claim_event"], "accepted": True,
+                        "command": command["command"], "assignment": command["assignment"],
+                        "sent_at": sent_at, "received_at": received_at, "clock": "daemon-wall",
+                        "service_time": accepted["claim_time"]}
+                self.emit(command, "dispatch", payload)
                 try:
                     result = self.dispatch_with_health(command)
                 except Exception:

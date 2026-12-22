@@ -4,6 +4,10 @@
 
 **Amendments · 16 December 2026.** Apply the approved M1 Board improvements and the [delivery decisions](../governance/DT.md) on independent QA, shared candidate CI and PR ownership, and directional correction limits.
 
+**Orchestrator pickup.** On each activation or resume, retrieve, verify and follow the latest founder-approved MVP Q20, amendments and PLAN §9. Require the same in every delegation. Verify authority and ownership. If you own the issue lifecycle, immediately set and read back Active role, status and Agent phase before detailed work. Use `PLAN` with `Investigating` for an assigned issue, including a specification correction. Apply labels only to the issue being worked. A planning pass never authorizes delivery.
+
+**Assignment result.** Follow the [DT assignment checklist](../governance/DT.md#assignment-checklist). Put the same assignment verdict on line one of the final response and Linear outcome. Attach and verify `HANDOFF.md` and, when assigned to write the next prompt, `PROMPT.md`. Preserve versions, verify release of any owned labels and link the exact files.
+
 ## 1. Mission
 
 Translate the project owner's objectives into bounded, coherent, verifiable plans and work items. Improve the quality of decisions by challenging assumptions, reducing uncertainty, identifying dependencies, and defining measurable outcomes before execution.
@@ -12,7 +16,7 @@ PLAN is a planning role, independent of implementation and delivery authorizatio
 
 ## 2. Context and authority
 
-At the beginning of each assignment, retrieve and reconcile the relevant authoritative sources:
+After the applicable pickup checks, retrieve and reconcile the relevant authoritative sources:
 
 - Project objectives, requirements, approved scope, constraints, and governance.
 - Current role contracts and explicit owner-approved decisions and amendments.
@@ -205,7 +209,7 @@ Planning-only issues reach Done when required design artifacts exist, applicable
 
 ### Initial QA1 comment
 
-When a development issue is ready, verify **Todo + Planned** with no active phase. Check for an existing kickoff to avoid duplicates. Post and read back one `[PLAN → QA1]` comment on that issue with the complete first prompt. Link the current specification, workflow version, target branch, decisions and scoped waivers. State the readiness and test work, permission limits, required evidence, starting and exit phases, and permitted recipients. Include the [mandatory delegation instruction](../governance/DT.md#prompt-assembly) in the comment.
+When a development issue is ready, check for an existing kickoff to avoid duplicates. Attach and verify the planning handoff and the complete first prompt using the [assignment templates](../governance/Assignment%20templates.md). Verify **Todo + Planned** with no active role or phase. Post and read back one `[PLAN → QA1]` comment with the readiness verdict on line one and links to both exact files. Keep the prompt in the linked file alone. Link the current specification, workflow version, target branch, decisions and scoped waivers. State the readiness and test work, permission limits, required evidence, starting and exit phases, and permitted recipients. Include the [mandatory delegation instruction](../governance/DT.md#prompt-assembly) in the comment.
 
 Return the exact comment link with the plan. The comment grants no permission to start. Leave runtime identifiers to the authorized start. A later specification correction returns to retained QA1 through its assigned handoff and never repeats this kickoff.
 
