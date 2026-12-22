@@ -1,6 +1,7 @@
 """DEV synthetic captures; no live runtime, calibration or acceptance claim."""
 
 from copy import deepcopy
+from decimal import Decimal
 import importlib.util
 from pathlib import Path
 
@@ -80,3 +81,57 @@ def reserved_handoff(offset):
                      and (e["thread"], e["turn"]) == (thread, turn))
         event["payload"]["reservation_receipt"] = captured
     return source
+
+
+def shared_host_handoff(contested=False, offset=0, delay=0):
+    """Independent synthetic host clock, native frames and service replies.
+
+    The real observation method receives a frame and a host receipt clock.
+    Native history is generated separately on that same declared host clock.
+    No real turn, transport, fixture or clock calibration is performed.
+    """
+    from s0_handoff_runtime import HandoffRuntime
+
+    def host(value):
+        return float(Decimal(str(value)) + Decimal(str(offset)))
+
+    r, inventory, history = handoff_data.evidence(contested), *handoff_data.pages()
+    for event in r["events"]:
+        if event["source"] == "runtime":
+            event["time"] = host(event["time"])
+            if event["type"] == "request":
+                event["payload"]["requested_at"] = host(event["payload"]["requested_at"])
+    frames = []
+    for n, (native_time, reserved_at, thread, role) in enumerate(
+            ((112, 111, "synthetic-q", "QA"), (122, 121, "synthetic-p", "PLAN"),
+             (132, 131, "synthetic-q", "QA")), 1):
+        predecessor = None if n == 1 else {
+            "assignment": f"synthetic-a{n-1}", "thread": "synthetic-q" if n == 2 else "synthetic-p",
+            "turn": f"synthetic-turn-{n-1}", "terminal": "completed", "idle": True}
+        intent = {"assignment": f"synthetic-a{n}", "resume": n == 3,
+            "effort": "medium" if role == "PLAN" else "high", "reservation_receipt": {
+                "intent": f"synthetic-intent-{n}", "assignment": f"synthetic-a{n}",
+                "service_time": reserved_at, "received_at": host(reserved_at), "predecessor": predecessor}}
+        native = host(native_time)
+        received = float(Decimal(str(native)) + Decimal(str(delay)))
+        actor = object.__new__(HandoffRuntime)
+        actor.scope, actor.clock = deepcopy(r["scope"]), lambda: received
+        emitted = []
+        actor.emit = lambda event: emitted.append(deepcopy(event))
+        actor.active = {"intent": intent, "thread": thread, "turn": f"synthetic-turn-{n}",
+                        "started": False, "seen": {}, "queue": [], "terminal": None, "idle": False}
+        frame = {"method": "turn/started", "params": {"threadId": thread,
+            "turn": {"id": f"synthetic-turn-{n}", "status": "inProgress", "createdAt": native}}}
+        frames.append(deepcopy(frame))
+        actor.observe(frame)
+        assert frame == frames[-1] and len(emitted) == 1
+        old = next(e for e in r["events"] if e["type"] == "started" and e["assignment"] == intent["assignment"])
+        r["events"][r["events"].index(old)] = emitted[0]
+    for (phase, thread, cursor), page in history.items():
+        if phase == "after" and thread in ("synthetic-q", "synthetic-p"):
+            for row in page["turns"]:
+                row["started_at"] = host(row["started_at"])
+    r["timing_sources"] = {"clock_offset_seconds": offset, "receipt_delay_seconds": delay,
+        "clocks": {"service": "server", "runtime": "shared-host", "history": "shared-host"},
+        "native_frames": frames}
+    return r, inventory, history

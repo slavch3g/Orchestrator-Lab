@@ -39,10 +39,17 @@ class ClockChecks:
                                    if k in clocks):
                 raise ValueError("conflicting clock calibration")
 
+    def domain(self, source):
+        if self.sources is not None:
+            key = {"native": "history", "founder": "chatgpt"}.get(source, source)
+            return self.sources["clocks"].get(key, ("unreported", source))
+        return "local" if source in ("runtime", "daemon") else source
+
     def shift(self, source):
-        # Service and founder observations are the reference domain. A capture
-        # may supply a measured local daemon/runtime offset against that domain.
-        return self.offset if source in ("runtime", "daemon") else Decimal(0)
+        # Calibration belongs to a clock, not an event role. Native history
+        # declared on the receiver's clock shares its shift, so local latency
+        # never acquires the service-to-host offset.
+        return self.offset if self.domain(source) == self.domain("runtime") else Decimal(0)
 
     def delta(self, first, second, before, after, comparison):
         raw = seconds(second) - seconds(first)
@@ -55,9 +62,8 @@ class ClockChecks:
 
     def ordered(self, first, second, before, after, comparison):
         delta = self.delta(first, second, before, after, comparison)
-        domains = lambda source: "local" if source in ("runtime", "daemon") else source
         allowance = MAX_SKEW_SECONDS if (self.sources is None and self.unmeasured_causal
-                                         and domains(before) != domains(after)) else 0
+                                         and self.domain(before) != self.domain(after)) else 0
         return delta >= -allowance
 
     def native_start(self, history, event, *, native_local=False):
