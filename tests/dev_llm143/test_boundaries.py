@@ -179,6 +179,7 @@ class ReceiptProofChecks(unittest.TestCase):
 
     def test_loser_registration_boolean_is_not_a_persisted_receipt(self):
         r = receipted_evidence()
+        self.assertEqual(assess(r)["verdict"], "PASS")
         del r["race"]["submissions"][1]["receipt"]
         self.assertEqual(assess(r)["verdict"], "HOLD")
 
@@ -186,14 +187,17 @@ class ReceiptProofChecks(unittest.TestCase):
         for field, value in (("comment", "synthetic-foreign"), ("assignment", "synthetic-foreign"),
                              ("digest", "0" * 64), ("persisted", False)):
             r = receipted_evidence()
+            self.assertEqual(assess(r)["verdict"], "PASS")
             r["race"]["submissions"][1]["receipt"][field] = value
             self.assertEqual(assess(r)["verdict"], "HOLD")
         r = receipted_evidence()
+        self.assertEqual(assess(r)["verdict"], "PASS")
         r["race"]["submissions"][1]["receipt"] = deepcopy(r["race"]["submissions"][0]["receipt"])
         self.assertEqual(assess(r)["verdict"], "HOLD")
 
     def test_boolean_only_contested_evidence_cannot_be_promoted(self):
         r = evidence(True)
+        self.assertEqual(assess(r)["verdict"], "PASS")
         for submission in r["race"]["submissions"]:
             submission.pop("receipt", None)
         self.assertEqual(assess(r)["verdict"], "HOLD")

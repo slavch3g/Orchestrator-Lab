@@ -18,6 +18,7 @@ class ReceiptVersionChecks(unittest.TestCase):
         version = evidence(True)["handoffs"][1]["claim"]["version"]
         for supplied in (version + 1, str(version), float(version), True, None):
             record = evidence(True)
+            self.assertEqual(assess(record)["verdict"], "PASS")
             record["race"]["submissions"][1]["receipt"]["version"] = supplied
             with self.subTest(supplied=supplied):
                 self.assertEqual(assess(record)["verdict"], "HOLD")
@@ -26,6 +27,7 @@ class ReceiptVersionChecks(unittest.TestCase):
         version = evidence(True)["handoffs"][1]["claim"]["version"]
         for supplied, expected in ((version, "PASS"), (version + 1, "HOLD")):
             record = evidence(True)
+            self.assertEqual(assess(record)["verdict"], "PASS")
             record["handoffs"][1]["receipt"]["version"] = supplied
             with self.subTest(supplied=supplied):
                 self.assertEqual(assess(record)["verdict"], expected)
