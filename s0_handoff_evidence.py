@@ -167,6 +167,7 @@ def assess_handoff(record, read_inventory, read_history):
             need(len(submissions) == 2)
             need(len({s["comment"]["id"] for s in submissions}) == 2
                  and len({s["digest"] for s in submissions}) == 2)
+            preclaim_version = handoffs[1]["claim"]["version"]
             receipts = {}
             for submission in submissions:
                 payload, body_digest = parse_comment(submission["comment"], scope,
@@ -182,10 +183,12 @@ def assess_handoff(record, read_inventory, read_history):
                      and receipt["comment"] == submission["comment"]["id"]
                      and receipt["digest"] == body_digest
                      and receipt["assignment"] == assignments[1]["assignment"])
+                if "version" in receipt:
+                    need(type(receipt["version"]) is int and receipt["version"] == preclaim_version)
                 receipts[submission["comment"]["id"]] = receipt
                 need(submission["registered"] is True and submission["individually_valid"] is True
                      and submission["assignment"] == assignments[1]["assignment"]
-                     and type(submission["version"]) is int and submission["version"] == 2)
+                     and type(submission["version"]) is int and submission["version"] == preclaim_version)
                 need(timestamp(submission["validated_at"]) <= timestamp(submission["claim_enter"])
                      < timestamp(submission["claim_exit"]))
                 need(type(submission["accepted"]) is bool)
