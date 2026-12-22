@@ -1,5 +1,43 @@
 # DEV clock and receipt regressions
 
+## Current causal policy and QA2 F1/F2 correction
+
+The [founder causal-evidence policy](https://linear.app/ai-reference-library/issue/LLM-160#comment-b2b671ad)
+supersedes the historical ten-second cutoff described below. The focused
+`test_precision_domains.py` scenarios cover the subsequent
+[QA2 findings](https://github.com/slavch3g/Orchestrator-Lab/pull/4#issuecomment-7952976536).
+
+A whole-second native start represents the half-open interval `[t, t+1)`.
+Request or reservation overlap with that interval needs the complete verified
+causal chain; the point delta alone does not prove a reversal. A native interval
+entirely before the request, an explicitly precise native reversal, negative
+same-host notification latency, or a precise local receipt/request/notification
+reversal still HOLD. No local deadline or timestamp changes. Native frame/history
+must still agree exactly. With no independent delay measurement, diagnostics
+report unknown exact latency and bounds; an explicit capture delay is checked
+against the native precision interval, separately from quantization residual.
+
+The scalar calibration establishes the service/runtime clock pair and their
+declared aliases. Distinct founder and history clocks stay unknown and require
+the applicable causal proof. Native history window checks use the actual source
+pair rather than a global calibration flag. No zero offset is invented for a
+third clock. Source immutability and all authorization, persistence, history,
+settlement, contention, settings, deadline and single-start checks remain.
+
+Existing DEV assertions were amended for the corrected source semantics:
+
+- The precise false-native-start control explicitly declares precision zero;
+  its real reversal and expected HOLD are retained.
+- Distinct native/runtime clock diagnostics now require unknown calibration
+  and latency rather than an invented service offset.
+- Unreported native calibration with complete proof now passes with warnings;
+  a paired missing-reservation source still HOLDs.
+
+No QA1 file or expectation changed in this QA2 correction. Earlier DEV-authored
+QA1 amendments and their ledger remain intact for independent reassessment.
+
+## Historical implementation notes (superseded where stated above)
+
 These are synthetic offline implementation checks. They do not prove a live
 clock calibration, runtime start, trial or acceptance. QA1 owns its separate
 timestamp inventory and independent tests, which are unchanged.

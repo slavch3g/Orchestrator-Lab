@@ -168,19 +168,20 @@ def assess_trial(record, read_inventory, read_history):
             for turn, row in current.items():
                 if turn not in prior:
                     # Installed native history timestamps have whole-second precision.
-                    native_when = seconds(timestamp(row["started_at"])) - clocks.shift("runtime")
-                    if clocks.calibrated or receipt_proof is None:
+                    native_clock = clocks.native_clock(native_local=True)
+                    native_when = seconds(timestamp(row["started_at"])) - clocks.shift(native_clock) + clocks.shift("founder")
+                    if clocks.comparable("founder", native_clock) or receipt_proof is None:
                         need(seconds(start) - 1 < native_when <= seconds(end))
                     else:
-                        need(clocks.ordered(start - 1, row["started_at"], "founder", "runtime", "history_window_start", proof=receipt_proof)
-                             and clocks.ordered(row["started_at"], end, "runtime", "founder", "history_window_end", proof=receipt_proof))
+                        need(clocks.ordered(start - 1, row["started_at"], "founder", native_clock, "history_window_start", proof=receipt_proof)
+                             and clocks.ordered(row["started_at"], end, native_clock, "founder", "history_window_end", proof=receipt_proof))
                     if row["started"]:
                         new_starts[(thread, turn)] = row
         result["starts"] = len(new_starts)
         need(set(new_starts) == {(correlation["thread"], correlation["turn"])})
         native = next(iter(new_starts.values()))
         need(native["terminal"] == "completed"
-             and clocks.native_start(native["started_at"], required["started"], native_local=True))
+             and clocks.native_start(native["started_at"], required["started"], native_local=True, proof=receipt_proof))
         if "dispatch_threads" in r:
             need(set(r["dispatch_threads"]) <= set(after))
         result["verdict"] = "PASS"

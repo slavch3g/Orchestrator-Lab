@@ -72,7 +72,8 @@ class SourceChecks(unittest.TestCase):
                 self.assertEqual(result["verdict"], "PASS")
                 deltas = [d for d in result["timing"] if d["comparison"] == "native_start_receipt"]
                 self.assertEqual(len(deltas), 3)
-                self.assertTrue(all(d["causal_delta_seconds"] == .125 for d in deltas))
+                self.assertTrue(all(d["causal_delta_seconds"] is None and d["latency_seconds"] is None for d in deltas))
+                self.assertTrue(all(d["reason"] == "native_history_with_unknown_calibration" for d in deltas))
                 self.assertTrue(all(d["signed_delta_seconds"] == offset + .125 for d in deltas))
 
     def test_native_history_and_raw_notification_conflict_even_with_small_delta(self):

@@ -23,6 +23,9 @@ class ClockChecks:
         self.sources = record.get("timing_sources")
         self.offset = Decimal(0)
         self.calibrated = False
+        # Installed native history reports whole seconds. A capture can
+        # explicitly establish a precise source instead; neither is a grace.
+        self.native_precision = Decimal(1)
         if self.sources is not None:
             if not isinstance(self.sources, dict):
                 raise ValueError("clock sources required")
@@ -41,6 +44,10 @@ class ClockChecks:
                 raise ValueError("conflicting clock calibration")
             if "receipt_delay_seconds" in self.sources and seconds(self.sources["receipt_delay_seconds"]) < 0:
                 raise ValueError("invalid observation delay")
+            if "native_precision_seconds" in self.sources:
+                self.native_precision = seconds(self.sources["native_precision_seconds"])
+                if self.native_precision not in (0, 1):
+                    raise ValueError("unsupported native precision")
 
     def domain(self, source):
         if self.sources is not None:
@@ -54,14 +61,20 @@ class ClockChecks:
         # never acquires the service-to-host offset.
         return self.offset if self.domain(source) == self.domain("runtime") else Decimal(0)
 
+    def native_clock(self, native_local=False):
+        # Legacy command history is captured on the installed local host.
+        # Explicit clock provenance takes precedence over that legacy default.
+        return "runtime" if native_local and (self.sources is None
+            or "history" not in self.sources["clocks"]) else "native"
+
     def delta(self, first, second, before, after, comparison):
         raw = seconds(second) - seconds(first)
         calibration = self.shift(after) - self.shift(before)
         reconciled = raw - calibration
         self.diagnostics.append({"comparison": comparison, "before_clock": before,
             "after_clock": after, "raw_before": first, "raw_after": second,
-            "before_precision_seconds": 1 if before == "native" else None,
-            "after_precision_seconds": 1 if after == "native" else None,
+            "before_precision_seconds": float(self.native_precision) if before == "native" else None,
+            "after_precision_seconds": float(self.native_precision) if after == "native" else None,
             "signed_delta_seconds": float(raw),
             "calibration_known": self.comparable(before, after),
             "clock_delta_seconds": float(calibration) if self.comparable(before, after) else None,
@@ -69,13 +82,22 @@ class ClockChecks:
         return reconciled
 
     def comparable(self, before, after):
-        return self.calibrated or self.domain(before) == self.domain(after)
+        a, b = self.domain(before), self.domain(after)
+        calibrated_domains = {self.domain("service"), self.domain("runtime")}
+        return a == b or (self.calibrated and {a, b} <= calibrated_domains)
 
     def ordered(self, first, second, before, after, comparison, *, proof=None):
         delta = self.delta(first, second, before, after, comparison)
         diagnostic = self.diagnostics[-1]
         if self.comparable(before, after):
             if delta < 0:
+                if after == "native" and proof and delta + self.native_precision > 0:
+                    # The whole-second value denotes [t, t+1), not an exact
+                    # start. Only the verified causal chain resolves overlap;
+                    # a bucket entirely before the request still proves failure.
+                    diagnostic.update(warning="native_timestamp_quantization", reason="native_precision_overlap",
+                        supporting_proof=proof, native_interval_end_exclusive=float(seconds(second) + self.native_precision))
+                    return True
                 return False
             if self.shift(before) != self.shift(after):
                 diagnostic.update(warning="clock_disagreement", reason="verified_clock_calibration",
@@ -97,19 +119,21 @@ class ClockChecks:
 
     def native_start(self, history, event, *, native_local=False, proof=None):
         native = event["payload"].get("native_started_at")
+        before = self.native_clock(native_local)
         if native is None:
             # Legacy evidence has no separate native notification timestamp.
             # Retain its precision rule; calibration cannot invent that source.
             if self.sources is not None and not native_local:
                 return False
-            delta = abs(self.delta(history, event["time"], "runtime" if native_local else "native",
-                                   "runtime", "legacy_native_receipt"))
+            delta = abs(self.delta(history, event["time"], before, "runtime", "legacy_native_receipt"))
+            if not self.comparable(before, "runtime") and native_local and proof:
+                self.diagnostics[-1].update(warning="clock_disagreement", reason="native_history_with_unknown_calibration",
+                                           supporting_proof=proof, latency_seconds=None)
+                return True
             return delta < 1 if native_local else delta == 0
         if seconds(history) != seconds(native):
             return False
-        local = self.delta(native, event["time"], "runtime" if native_local else "native",
-                           "runtime", "native_start_receipt")
-        before = "runtime" if native_local else "native"
+        local = self.delta(native, event["time"], before, "runtime", "native_start_receipt")
         diagnostic = self.diagnostics[-1]
         if not self.comparable(before, "runtime"):
             if not proof:
@@ -119,11 +143,21 @@ class ClockChecks:
             if self.sources is not None and "receipt_delay_seconds" in self.sources:
                 diagnostic["declared_latency_seconds"] = self.sources["receipt_delay_seconds"]
             return True
+        if local < 0:
+            return False
         if self.sources is not None and "receipt_delay_seconds" in self.sources:
             delay = seconds(self.sources["receipt_delay_seconds"])
-            if delay < 0 or local != delay:
+            residual = local - delay
+            if delay < 0 or (residual != 0 if self.native_precision == 0 else not 0 <= residual < self.native_precision):
                 return False
-        diagnostic["latency_seconds"] = float(local)
+            diagnostic.update(latency_seconds=float(delay), latency_basis="capture_receipt_delay",
+                              quantization_residual_seconds=float(residual))
+        elif self.native_precision:
+            diagnostic.update(latency_seconds=None, latency_basis="quantized_native_timestamp",
+                latency_lower_bound_seconds=float(max(0, local - self.native_precision)),
+                latency_upper_bound_seconds=float(local))
+        else:
+            diagnostic.update(latency_seconds=float(local), latency_basis="precise_common_clock")
         if self.shift(before) != self.shift("runtime"):
             diagnostic.update(warning="clock_disagreement", reason="verified_clock_calibration",
                               supporting_proof=proof or "independent_native_history")

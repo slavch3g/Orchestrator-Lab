@@ -145,6 +145,7 @@ class CausalPolicyChecks(unittest.TestCase):
         for contested in (False, True):
             for calibration in ("declared", "unknown"):
                 source = shared_host_handoff(contested, 12, .125)
+                source[0]["timing_sources"]["native_precision_seconds"] = 0
                 if calibration == "unknown":
                     del source[0]["timing_sources"]["clock_offset_seconds"]
                 self.assertEqual(assess(source)["verdict"], "PASS")

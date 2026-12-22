@@ -59,12 +59,19 @@ class SharedClockChecks(unittest.TestCase):
         result = assess(source)
         self.assertEqual(result["verdict"], "PASS")
         native = [d for d in result["timing"] if d["comparison"] == "native_start_receipt"]
-        self.assertTrue(all(d["clock_delta_seconds"] == 10 and d["causal_delta_seconds"] == .125 for d in native))
+        self.assertTrue(all(d["clock_delta_seconds"] is None and d["causal_delta_seconds"] is None for d in native))
+        self.assertTrue(all(d["reason"] == "native_history_with_unknown_calibration" for d in native))
         source = shared_host_handoff(True, .10035, .125)
         self.assertEqual(assess(source)["verdict"], "PASS")
         clocks = source[0]["timing_sources"]["clocks"]
         del clocks["history"]
         clocks["runtime"] = "native"
+        result = assess(source)
+        self.assertEqual(result["verdict"], "PASS")
+        native = [d for d in result["timing"] if d["comparison"] == "native_start_receipt"]
+        self.assertTrue(all(d["calibration_known"] is False and d["latency_seconds"] is None for d in native))
+        event = next(e for e in source[0]["events"] if e["type"] == "started")
+        del event["payload"]["reservation_receipt"]
         self.assertEqual(assess(source)["verdict"], "HOLD")
 
 
