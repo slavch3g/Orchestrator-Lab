@@ -1,4 +1,8 @@
-"""Synthetic timing sources; reuse QA-owned controls, never DEV fixture helpers."""
+"""Synthetic timing sources; reuse QA-owned controls, never DEV fixture helpers.
+
+DEV-authored v8 receipt additions under the LLM-160-only founder exception:
+see DEV-AMENDMENTS.md. These are declared synthetic inputs, never live proof.
+"""
 
 from copy import deepcopy
 import importlib.util
@@ -31,11 +35,12 @@ def command_sources(offset=0.0):
         "clocks": {"service": "service-wall", "daemon": "mac-wall", "runtime": "mac-wall",
                    "history": "native-wall", "chatgpt": "founder-wall"},
         "claim_ack": {"event": "event-3", "command": "command-a", "assignment": "assignment-a",
-                      "accepted": True, "received_at": 103.5 + offset, "clock": "mac-wall"}}
+                      "accepted": True, "sent_at": 102.9 + offset, "service_time": 103,
+                      "received_at": 103.5 + offset, "clock": "mac-wall"}}
     return record, inventory, history
 
 
-def observed_start(scope, assignment, native_at, received_at):
+def observed_start(scope, assignment, native_at, received_at, reservation=None):
     """Exercise the real native-observation boundary without launching a runtime.
 
     A native frame and independent history describe the start. The adapter's
@@ -51,6 +56,8 @@ def observed_start(scope, assignment, native_at, received_at):
                               "effort": assignment["requested_effort"], "resume": assignment["resumed"]},
                     "thread": assignment["thread"], "turn": assignment["turn"],
                     "started": False, "seen": {}, "queue": [], "terminal": None, "idle": False}
+    if reservation is not None:
+        actor.active["intent"]["reservation_receipt"] = deepcopy(reservation)
     frame = {"method": "turn/started", "params": {"threadId": assignment["thread"],
              "turn": {"id": assignment["turn"], "status": "inProgress", "createdAt": native_at}}}
     original = deepcopy(frame)
@@ -68,10 +75,18 @@ def handoff_sources(contested=False, offset=0.0, receipt_delay=0.0):
             if event["type"] == "request":
                 event["payload"]["requested_at"] += offset
     frames = []
-    for assignment, native_at in zip(record["assignments"], (112, 122, 132)):
+    for n, (assignment, native_at) in enumerate(zip(record["assignments"], (112, 122, 132)), 1):
         old = next(e for e in record["events"] if e["type"] == "started"
                    and e["assignment"] == assignment["assignment"])
-        emitted, frame = observed_start(record["scope"], assignment, native_at, old["time"] + receipt_delay)
+        # Separate synthetic reserve response, captured before the outgoing
+        # request. Its settled predecessor comes from the declared service source.
+        reservation = {"intent": f"synthetic-intent-{n}", "assignment": f"synthetic-a{n}",
+            "service_time": native_at - 1, "received_at": native_at - 1 + offset,
+            "predecessor": None if n == 1 else {"assignment": f"synthetic-a{n-1}",
+                "thread": "synthetic-q" if n == 2 else "synthetic-p",
+                "turn": f"synthetic-turn-{n-1}", "terminal": "completed", "idle": True}}
+        emitted, frame = observed_start(record["scope"], assignment, native_at,
+                                       old["time"] + receipt_delay, reservation)
         record["events"][record["events"].index(old)] = emitted
         frames.append(frame)
     record["timing_sources"] = {"clock_offset_seconds": offset,

@@ -53,10 +53,16 @@ class SourceChecks(unittest.TestCase):
         dispatch["payload"]["claim_ack"] = {**meta["claim_ack"], "sent_at": 101.8, "service_time": 103}
         self.assertEqual(assess(source, "command")["verdict"], "PASS")
         for key, value in (("received_at", dispatch["time"] + .1), ("service_time", 103.1),
-                           ("sent_at", 90), ("sent_at", 105)):
+                           ("sent_at", 105)):
             negative = deepcopy(source)
             next(e for e in negative[0]["events"] if e["type"] == "dispatch")["payload"]["claim_ack"][key] = value
             self.assertEqual(assess(negative, "command")["verdict"], "HOLD")
+        # A longer real round trip with unknown calibration is not a cutoff.
+        long_trip = deepcopy(source)
+        next(e for e in long_trip[0]["events"] if e["type"] == "dispatch")["payload"]["claim_ack"]["sent_at"] = 90
+        result = assess(long_trip, "command")
+        self.assertEqual(result["verdict"], "PASS")
+        self.assertTrue(result["warnings"])
 
     def test_native_precision_and_delay_are_reported_separately_from_clock_skew(self):
         for contested in (False, True):

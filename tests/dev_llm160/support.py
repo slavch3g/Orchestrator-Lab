@@ -30,7 +30,8 @@ def command(offset=0):
     r["timing_sources"] = {"clock_offset_seconds": offset,
         "clocks": {"service": "server", "daemon": "worker", "runtime": "worker"},
         "claim_ack": {"event": "event-3", "command": "command-a", "assignment": "assignment-a",
-                      "accepted": True, "clock": "worker", "received_at": 103.5 + offset}}
+                      "accepted": True, "clock": "worker", "received_at": 103.5 + offset,
+                      "sent_at": 102.9 + offset, "service_time": 103}}
     return r, inventory, history
 
 
@@ -44,6 +45,12 @@ def handoff(contested=False, offset=0, delay=0):
     for n, native in enumerate((112, 122, 132), 1):
         event = next(e for e in r["events"] if e["type"] == "started" and e["assignment"] == f"synthetic-a{n}")
         event["payload"]["native_started_at"] = native
+        event["payload"]["reservation_receipt"] = {
+            "intent": f"synthetic-intent-{n}", "assignment": f"synthetic-a{n}",
+            "service_time": native - 1, "received_at": native - 1 + offset,
+            "predecessor": None if n == 1 else {"assignment": f"synthetic-a{n-1}",
+                "thread": "synthetic-q" if n == 2 else "synthetic-p",
+                "turn": f"synthetic-turn-{n-1}", "terminal": "completed", "idle": True}}
         event["time"] += delay
     r["timing_sources"] = {"clock_offset_seconds": offset, "receipt_delay_seconds": delay,
         "clocks": {"service": "server", "runtime": "observer", "history": "native"}}

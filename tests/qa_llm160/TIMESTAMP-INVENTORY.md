@@ -1,5 +1,33 @@
 # Timestamp comparison inventory
 
+## Current causal policy — DEV-authored v8 amendment
+
+The [founder decision](https://linear.app/ai-reference-library/issue/LLM-160#comment-b2b671ad)
+supersedes the numeric cutoff in the historical inventory below. Ten seconds is
+now a diagnostic reference only. See [amendment attribution](DEV-AMENDMENTS.md).
+
+| Current path | Authoritative source and rule |
+| --- | --- |
+| `s0_timing.ClockChecks` | Finite supplied calibration and clock provenance remain validated. Optional absent calibration is explicitly unknown, never inferred from latency. Same-clock or calibrated inversions HOLD. Each cross-clock exception requires the caller's verified receipt for that edge. No global tolerance. |
+| Command send → claim → receive → dispatch | Matching accepted event/command/assignment, service claim time, real local send/receive interval and same-host dispatch order. Calibrated send/claim/receive comparisons are strict; endpoint distances include transit latency and have no cutoff. Incomplete or contradictory receipt HOLD. |
+| Command measured window, settlement and status | Preserve request/authentication, immutable service status binding, fresh response, complete independent inventory/history and exactly one correlated turn. Only a complete claim round trip plus those verified records qualifies cross-clock reconciliation. Legacy captures retain strict UTC comparison. |
+| Intent → reservation | Same-service committed intent precedes reservation; strict without grace. Reserve response binds the intent, assignment, service time and persisted settled predecessor. Missing mandatory receipt HOLD. |
+| Sender terminal + idle → successor | Actual predecessor assignment/thread/turn/completed/idle and local settlement before receipt remain mandatory. Clock differences never manufacture these observations. |
+| A3 receipt → outgoing request → observed start | Same-host comparisons are strict. Receipt at 131.510 or 131.900 after request 131.500 HOLD despite observation 132.125. Equality requires the matched receipt, winning comment/request digest/settings, unique turn and independent history. |
+| Native start/history → notification | Independent raw native timestamp and identity must agree exactly. Preserve whole-second precision separately from receipt latency. A shared-clock or calibrated start before reservation/request, or a negative notification latency, HOLD. A delayed notification alone is not a new timeout. Unknown calibration requires the correlated receipt/history chain and explicit warning. |
+| Diagnostics | Preserve raw values, source roles, precision, signed delta, known/unknown calibration, verified latency or unknown latency, warning reason and supporting proof. Publish success warnings only after all applicable gates pass. Protocol success remains PASS. |
+| Six former T2 observations | Independently assess both routes at −10.001, +10.001 and +12 seconds. Complete synthetic chains PASS with unknown-calibration warnings; missing receipt or contradictory local request ordering HOLD. Preserve original failures and leave LLM-173 unchanged. |
+| Deadlines, expiry, freshness, timeouts, overlap, versions, idempotency, identity and reported settings | All existing strict checks remain in their authoritative local, monotonic or transactional domains. No production producers, deadline code or CI configuration changed in this correction. |
+
+The original expression index below records the pre-implementation inventory,
+with historical line numbers. Current affected comparisons are in
+`ClockChecks.ordered`, `ClockChecks.native_start`, `assess_trial`'s receipt interval
+and measured-window checks, and `assess_handoff`'s reservation/predecessor,
+native-history and outgoing-request checks. Focused executable coverage is in
+`tests/dev_llm160/test_causal_policy.py`; original cases remain in `test_timing.py`.
+
+## Historical inventory (superseded where indicated above)
+
 This inventory covers source code, helpers and test expectations. Source units
 are seconds unless explicitly stated. No timing policy is implemented here.
 

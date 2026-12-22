@@ -1,4 +1,4 @@
-"""Independent ±10 s policy and strict same-clock/causality regressions."""
+"""Causal timing policy; v8 DEV amendments documented in DEV-AMENDMENTS.md."""
 
 from copy import deepcopy
 import unittest
@@ -20,14 +20,22 @@ class CommandClockChecks(unittest.TestCase):
         for offset in (-10.0, 10.0):
             with self.subTest(offset=offset):
                 self.assertEqual(assess(command_sources(offset), "command")["verdict"], "PASS",
-                                 "independent wall-clock offset alone is within the inclusive allowance")
+                                 "the complete correlated receipt proves the calibrated interval")
 
     def test_unreconciled_offset_beyond_ten_seconds_holds_after_valid_boundary(self):
-        # A red boundary control must not masquerade as proof of this negative.
+        # DEV v8: retain both original offsets; replace the superseded cutoff
+        # with success + warning and an isolated missing-proof negative.
         for sign in (-1, 1):
             with self.subTest(sign=sign):
                 self.assertEqual(assess(command_sources(sign * 10), "command")["verdict"], "PASS")
-                self.assertEqual(assess(command_sources(sign * 10.001), "command")["verdict"], "HOLD")
+                source = command_sources(sign * 10.001)
+                result = assess(source, "command")
+                self.assertEqual(result["verdict"], "PASS")
+                self.assertTrue(result["warnings"])
+                del source[0]["timing_sources"]["claim_ack"]["sent_at"]
+                negative = assess(source, "command")
+                self.assertEqual((negative["verdict"], negative["hold_reason"]),
+                                 ("HOLD", "incomplete_claim_round_trip"))
 
     def test_historical_negative_claim_dispatch_delta_has_a_local_accept_receipt(self):
         sources = command_sources(-1.10035)
@@ -117,7 +125,16 @@ class HandoffClockChecks(unittest.TestCase):
             for sign in (-1, 1):
                 with self.subTest(contested=contested, sign=sign):
                     self.assertEqual(assess(handoff_sources(contested, sign * 10))["verdict"], "PASS")
-                    self.assertEqual(assess(handoff_sources(contested, sign * 10.001))["verdict"], "HOLD")
+                    source = handoff_sources(contested, sign * 10.001)
+                    result = assess(source)
+                    self.assertEqual(result["verdict"], "PASS")
+                    self.assertTrue(result["warnings"])
+                    start = next(e for e in source[0]["events"] if e["type"] == "started"
+                                 and e["assignment"] == "synthetic-a3")
+                    start["payload"]["reservation_receipt"]["received_at"] = 131.51 + sign * 10.001
+                    negative = assess(source)
+                    self.assertEqual((negative["verdict"], negative["hold_reason"]),
+                                     ("HOLD", "reservation_after_request"))
 
     def test_same_clock_late_intent_cannot_be_hidden_by_tolerance(self):
         for contested in (False, True):

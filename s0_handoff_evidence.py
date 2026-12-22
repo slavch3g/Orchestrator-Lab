@@ -10,7 +10,7 @@ import math
 import re
 
 from s0_contract import MODEL, sanitize
-from s0_evidence import need, pages, timestamp
+from s0_evidence import Incomplete, need, pages, timestamp
 from s0_timing import ClockChecks
 from s0_handoff_service import BINDINGS, COUNTERS, parse_comment
 
@@ -59,7 +59,7 @@ def bind_comment(handoff, scope, assignment, revision, version, next_assignment)
 
 
 def assess_handoff(record, read_inventory, read_history):
-    result = {"verdict": "HOLD", "starts": None, "qa_resumes": None, "usage": None, "duration": None, "timing": []}
+    result = {"verdict": "HOLD", "starts": None, "qa_resumes": None, "usage": None, "duration": None, "timing": [], "warnings": []}
     try:
         need(isinstance(record, dict) and REQUIRED <= set(record))
         r, scope = record, record["scope"]
@@ -134,9 +134,6 @@ def assess_handoff(record, read_inventory, read_history):
             events[event["id"]] = event
         need(len([e for e in events.values() if e["type"] in KINDS]) == 15)
         native_starts = [e for e in events.values() if e["type"] == "started"]
-        clocks.unmeasured_causal = len(native_starts) == 3 and all(
-            e["payload"].get("native_started_at") is not None
-            and e["payload"].get("reservation_receipt") is not None for e in native_starts)
         if clocks.sources is not None and "native_frames" in clocks.sources:
             frames = clocks.sources["native_frames"]
             need(isinstance(frames, list) and len(frames) == len(native_starts))
@@ -162,10 +159,13 @@ def assess_handoff(record, read_inventory, read_history):
                 need(event["thread"] == a["thread"] and event["turn"] == a["turn"])
                 row[kind] = event
             receipt = row["started"]["payload"].get("reservation_receipt")
+            proof = None
+            if "native_started_at" in row["started"]["payload"]:
+                need(receipt is not None, "missing_reservation_receipt")
             if receipt is not None:
                 need(receipt["assignment"] == a["assignment"] and receipt["intent"])
                 need(timestamp(receipt["service_time"]) == row["dispatch"]["time"])
-                need(timestamp(receipt["received_at"]) <= row["started"]["time"])
+                need(timestamp(receipt["received_at"]) <= row["started"]["time"], "reservation_after_start")
                 if required:
                     prior = assignments[len(required) - 1]
                     predecessor = receipt["predecessor"]
@@ -175,15 +175,21 @@ def assess_handoff(record, read_inventory, read_history):
                     need(max(required[-1][k]["time"] for k in ("terminal", "idle")) <= receipt["received_at"])
                 else:
                     need(receipt["predecessor"] is None)
-            need(row["intent_committed"]["time"] <= row["dispatch"]["time"])
+                proof = "committed_intent_and_correlated_reservation_predecessor_receipt"
+                native_time = row["started"]["payload"].get("native_started_at")
+                if native_time is not None:
+                    need(clocks.ordered(receipt["received_at"], timestamp(native_time), "runtime", "native",
+                                        "reservation_native_start", proof=proof), "native_start_before_reservation_receipt")
+            row["causal_proof"] = proof
+            need(row["intent_committed"]["time"] <= row["dispatch"]["time"], "intent_after_reservation")
             need(clocks.ordered(row["dispatch"]["time"], row["started"]["time"],
-                                "service", "runtime", "reserved_native_start"))
+                                "service", "runtime", "reserved_native_start", proof=proof), "unproven_reservation_start_order")
             need(row["started"]["time"] <= row["terminal"]["time"]
                  and row["started"]["time"] <= row["idle"]["time"]
                  and row["terminal"]["payload"]["state"] == "completed")
             if required:
                 need(clocks.ordered(max(required[-1][k]["time"] for k in ("terminal", "idle")),
-                                    row["dispatch"]["time"], "runtime", "service", "sender_settlement_dispatch"))
+                                    row["dispatch"]["time"], "runtime", "service", "sender_settlement_dispatch", proof=proof), "unproven_sender_settlement_order")
             required.append(row)
 
         observation = r["observation"]
@@ -213,7 +219,8 @@ def assess_handoff(record, read_inventory, read_history):
             row = new[(a["thread"], a["turn"])]
             need(row["terminal"] == "completed" and row.get("error") is None)
             need(row.get("assignment", a["assignment"]) == a["assignment"])
-            need(clocks.native_start(timestamp(row["started_at"]), required[index]["started"]))
+            need(clocks.native_start(timestamp(row["started_at"]), required[index]["started"],
+                                     proof=required[index]["causal_proof"]), "unproven_native_start")
             reported_settings(row, a["requested_model"], a["requested_effort"])
 
         # Native starts/history establish the actual turn, but do not report
@@ -243,8 +250,16 @@ def assess_handoff(record, read_inventory, read_history):
         if scope.get("fixture_url"):
             need(payload["comment_url"] == scope["fixture_url"] + "#comment-" + binding["winner"])
         when = timestamp(payload["requested_at"])
-        need(clocks.ordered(required[2]["dispatch"]["time"], when, "service", "runtime", "reservation_request"))
-        need(when <= required[2]["started"]["time"])
+        reservation = required[2]["started"]["payload"].get("reservation_receipt")
+        if reservation is not None:
+            need(timestamp(reservation["received_at"]) <= when, "reservation_after_request")
+        need(clocks.ordered(required[2]["dispatch"]["time"], when, "service", "runtime", "reservation_request",
+                            proof=required[2]["causal_proof"]), "unproven_reservation_request_order")
+        need(when <= required[2]["started"]["time"], "request_after_start")
+        native_time = required[2]["started"]["payload"].get("native_started_at")
+        if native_time is not None:
+            need(clocks.ordered(when, timestamp(native_time), "runtime", "native", "request_native_start",
+                                proof=required[2]["causal_proof"]), "native_start_before_request")
         need(when <= request["time"] <= required[2]["terminal"]["time"])
         for kind in ("intent_committed", "dispatch", "started"):
             observed = required[2][kind]["payload"]
@@ -308,7 +323,9 @@ def assess_handoff(record, read_inventory, read_history):
             need(value is None or (isinstance(value, dict) and bool(value)
                  and all(type(n) is int and n >= 0 for n in value.values())))
         result.update(verdict="PASS", qa_resumes=1, usage=deepcopy(metrics["usage"]),
-                      duration=deepcopy(metrics["duration"]))
+                      duration=deepcopy(metrics["duration"]), warnings=clocks.warnings())
+    except Incomplete as exc:
+        result["hold_reason"] = str(exc)
     except Exception:
         # Missing pages, malformed records and conflicting source observations
         # stay unknown/HOLD. No source body or private diagnostics enter output.
