@@ -142,6 +142,24 @@ receipt contradicting the common starting version must HOLD. Production must
 persist and export both registrations; synthetic receipt data cannot prove that
 the corresponding live operations happened.
 
+The positive A3 record also needs a persisted intent digest and exactly one
+runtime request observation. `a3_execution_inputs` separately declares synthetic
+outgoing `turn/start` parameters and a native response before constructing the
+handoff report. The exported request reference, canonical request digest,
+explicit settings, thread and returned turn come from that source. Native history
+keeps its actual fields; do not invent winning-comment fields in it. The request
+URL/body digest and durable winner must agree in clean and contested cases,
+including when submission order changes. Captured input is exercised through a
+fake transport and the production request extractor, without DEV fixture helpers.
+
+Every assessor challenge first establishes PASS for both complete positive
+controls, preventing missing request proof from masking the intended negative.
+Missing proof, a losing URL/reference, substituted intent, conflicting native
+settings or identity/order, and an additional distinct request must HOLD.
+Identical request notifications count once. Synthetic input supports these offline
+checks only; real outgoing capture and independent native history remain required
+for separately authorized live acceptance.
+
 `read_inventory(phase, cursor)` returns threads and next_cursor;
 `read_history(phase, thread, cursor)` returns turns and next_cursor. Both are
 independent observer sources, not reconstructed from dispatch callbacks. Fully

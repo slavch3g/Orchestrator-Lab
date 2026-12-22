@@ -1,12 +1,30 @@
 """Independent false-pass challenges; the candidate owns the evidence assessor."""
 
 import importlib
+import json
 import unittest
 
-from qa143_data import clone, digest, evidence, pages, NEGATIVES
+from qa143_data import a3_execution_inputs, clone, digest, evidence, pages, NEGATIVES
 
 
 class FixtureChecks(unittest.TestCase):
+    def test_request_source_is_independent_of_report_and_native_history(self):
+        for contested in (False, True):
+            outgoing, response = a3_execution_inputs(contested)
+            r = evidence(contested)
+            observed = next(e for e in r["events"] if e["type"] == "request")
+            self.assertEqual(observed["payload"]["request_digest"], digest(json.dumps(
+                outgoing, ensure_ascii=False, sort_keys=True, separators=(",", ":"))))
+            self.assertEqual(observed["turn"], response["turn"]["id"])
+            before = clone(observed)
+            r["handoffs"][1]["intent"]["id"] = "synthetic-substituted-intent"
+            r["handoffs"][1]["comment"]["id"] = "synthetic-losing-reference"
+            self.assertEqual(observed, before)
+            self.assertEqual(a3_execution_inputs(contested), (outgoing, response))
+            _, history = pages()
+            native = history[("after", "synthetic-q", "last")]["turns"][0]
+            self.assertFalse({"intent", "winner", "digest"} & set(native))
+
     def test_exact_unicode_bodies_have_matching_receipts_and_readbacks(self):
         for contested in (False, True):
             for h in evidence(contested)["handoffs"]:
@@ -63,9 +81,54 @@ class FixtureChecks(unittest.TestCase):
             self.assertEqual((w["starts"], w["transitions"], w["counter_delta"]), (0, 0, 0))
 
 
+class ExecutionBoundaryChecks(unittest.TestCase):
+    def setUp(self):
+        self.runtime = importlib.import_module("s0_handoff_runtime")
+
+    def test_outgoing_capture_matches_independent_native_response_and_export(self):
+        for contested in (False, True):
+            outgoing, native_response = a3_execution_inputs(contested)
+            captured = []
+
+            def fake_transport(method, parameters):
+                captured.append((method, clone(parameters)))
+                return clone(native_response)
+
+            returned = fake_transport("turn/start", outgoing)
+            self.assertEqual(captured[0][0], "turn/start")
+            proof = self.runtime.request_evidence(captured[0][1])
+            observed = next(e for e in evidence(contested)["events"] if e["type"] == "request")
+            self.assertEqual(proof, {k: v for k, v in observed["payload"].items() if k != "requested_at"})
+            self.assertEqual(returned["turn"]["id"], observed["turn"])
+            self.assertEqual(captured[0][1]["threadId"], observed["thread"])
+            self.assertFalse({"intent", "winner", "digest"} & set(returned["turn"]))
+
+    def test_request_digest_covers_actual_input_even_when_reference_is_unchanged(self):
+        outgoing, _ = a3_execution_inputs()
+        original = self.runtime.request_evidence(outgoing)
+        outgoing["input"][0]["text"] = "Different synthetic instruction. " + outgoing["input"][0]["text"]
+        changed = self.runtime.request_evidence(outgoing)
+        self.assertNotEqual(original["request_digest"], changed["request_digest"])
+        self.assertEqual(changed["request_digest"], digest(json.dumps(
+            outgoing, ensure_ascii=False, sort_keys=True, separators=(",", ":"))))
+        for key in ("intent", "winner", "digest", "comment_url"):
+            self.assertEqual(original[key], changed[key])
+
+    def test_outgoing_losing_url_cannot_match_a_winning_reference(self):
+        outgoing, _ = a3_execution_inputs(True)
+        outgoing["input"][0]["text"] = outgoing["input"][0]["text"].replace(
+            "#comment-synthetic-comment-b", "#comment-synthetic-comment-c", 1)
+        with self.assertRaises(self.runtime.Denied):
+            self.runtime.request_evidence(outgoing)
+
+
 class EvidenceChecks(unittest.TestCase):
     def setUp(self):
         self.candidate = importlib.import_module("s0_handoff")
+        # A negative must not appear green just because its positive source is
+        # incomplete. Establish both independent controls before every challenge.
+        for contested in (False, True):
+            self.assertEqual(self.assess(evidence(contested))[0]["verdict"], "PASS")
 
     def assess(self, record=None, inventory=None, history=None):
         record = evidence() if record is None else record
@@ -104,6 +167,85 @@ class EvidenceChecks(unittest.TestCase):
     def test_contested_run_requires_one_winner_one_intent_one_a3_turn(self):
         result, _ = self.assess(evidence(True))
         self.assertEqual((result["verdict"], result["starts"]), ("PASS", 3))
+
+    def test_winner_execution_binding_is_independent_of_submission_order(self):
+        r = evidence(True)
+        r["race"]["submissions"].reverse()
+        result, _ = self.assess(r)
+        self.assertEqual((result["verdict"], result["starts"], result["qa_resumes"]), ("PASS", 3, 1))
+
+    def test_a3_actual_request_proof_and_each_required_field_are_mandatory(self):
+        for contested in (False, True):
+            r = evidence(contested)
+            r["events"] = [e for e in r["events"] if e["type"] != "request"]
+            self.held(r)
+            original = next(e for e in evidence(contested)["events"] if e["type"] == "request")
+            for field in original["payload"]:
+                r = evidence(contested)
+                del next(e for e in r["events"] if e["type"] == "request")["payload"][field]
+                with self.subTest(contested=contested, missing=field):
+                    self.held(r)
+
+    def test_losing_reference_cannot_replace_the_actual_a3_request(self):
+        for field in ("winner", "digest", "comment_url"):
+            r = evidence(True)
+            loser = r["race"]["submissions"][1]
+            value = {"winner": loser["comment"]["id"], "digest": loser["digest"],
+                     "comment_url": r["scope"]["fixture_url"] + "#comment-" + loser["comment"]["id"]}[field]
+            next(e for e in r["events"] if e["type"] == "request")["payload"][field] = value
+            self.held(r)
+
+    def test_substituted_durable_intent_cannot_rewrite_the_observed_request(self):
+        for contested in (False, True):
+            r = evidence(contested)
+            r["handoffs"][1]["intent"]["id"] = "synthetic-substituted-intent"
+            if contested:
+                r["race"]["durable_intents"][0]["id"] = "synthetic-substituted-intent"
+            self.held(r)
+
+    def test_extra_request_is_not_a_duplicate_notification(self):
+        for contested in (False, True):
+            r = evidence(contested)
+            request = clone(next(e for e in r["events"] if e["type"] == "request"))
+            r["events"].append(request)
+            self.assertEqual(self.assess(r)[0]["verdict"], "PASS")
+            request["id"] = "synthetic-extra-request"
+            self.held(r)
+
+    def test_actual_request_settings_identity_url_and_order_must_reconcile(self):
+        for contested in (False, True):
+            for field, value in (("requested_model", "synthetic-unsupported"),
+                                 ("requested_effort", "low"), ("request_thread", "synthetic-other-q"),
+                                 ("comment_url", "https://linear.app/synthetic/other#comment-synthetic-comment-b"),
+                                 ("requested_at", 130), ("requested_at", 134)):
+                r = evidence(contested)
+                next(e for e in r["events"] if e["type"] == "request")["payload"][field] = value
+                self.held(r)
+            for field, value in (("assignment", "synthetic-a2"), ("thread", "synthetic-other-q"),
+                                 ("turn", "synthetic-turn-2"), ("time", 134)):
+                r = evidence(contested)
+                next(e for e in r["events"] if e["type"] == "request")[field] = value
+                self.held(r)
+
+    def test_reported_native_event_and_history_settings_conflicts_hold(self):
+        for contested in (False, True):
+            for kind in ("started", "terminal"):
+                for field, value in (("model", "synthetic-unsupported"), ("effort", "low"),
+                                     ("reasoningEffort", "low")):
+                    r = evidence(contested)
+                    next(e for e in r["events"] if e["type"] == kind and
+                         e["assignment"] == "synthetic-a3")["payload"][field] = value
+                    self.held(r)
+            _, history = pages()
+            history[("after", "synthetic-q", "last")]["turns"][0]["effort"] = "low"
+            self.held(evidence(contested), history=history)
+
+    def test_supplied_receipt_version_conflicts_hold_on_both_handoffs(self):
+        for contested in (False, True):
+            for index in (0, 1):
+                r = evidence(contested)
+                r["handoffs"][index]["receipt"]["version"] = 99
+                self.held(r)
 
     def test_losing_receipt_is_required_despite_registration_and_validity_flags(self):
         r = evidence(True)

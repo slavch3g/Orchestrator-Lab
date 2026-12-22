@@ -19,6 +19,7 @@ SCOPE = {
     "repo": "synthetic/repository", "target": "s0-validation",
     "revision": "a" * 64, "model": "gpt-6.1-sol",
     "efforts": {"QA": "high", "PLAN": "medium"},
+    "fixture_url": "https://linear.app/synthetic/issue/SYNTHETIC-FIXTURE",
 }
 COUNTERS = {"QA>PLAN": 0, "QA1>PLAN": 0, "DEV>QA1": 0, "QA1>DEV": 0,
             "REV>DEV": 0, "QA2>DEV": 0, "QA2>QA1": 0}
@@ -51,7 +52,31 @@ def comment(assignment="synthetic-a1", role="QA", recipient="PLAN",
             "body": body, "payload": payload}
 
 
+def a3_execution_inputs(contested=False):
+    """Independent synthetic wire input and native response, before any report.
+
+    Do not read the handoff/intent/assignment summaries here. The declared input
+    models the separate outgoing RPC source; the native response supplies only
+    what that protocol actually reports, without invented winning-reference fields.
+    """
+    incoming = comment(assignment="synthetic-a2", role="PLAN", recipient="QA",
+                       outcome="revalidated", session="synthetic-p", revision="b" * 64,
+                       identifier="synthetic-comment-b",
+                       attempt="synthetic-contested" if contested else "synthetic-clean")
+    reference = {"intent": "synthetic-intent-3", "winner": "synthetic-comment-b",
+                 "digest": digest(incoming["body"])}
+    url = "https://linear.app/synthetic/issue/SYNTHETIC-FIXTURE#comment-synthetic-comment-b"
+    text = ("Synthetic QA fixture verification. Read " + url
+            + " and execute only the authorized assignment.\nHandoff evidence: "
+            + json.dumps(reference, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+    parameters = {"threadId": "synthetic-q", "model": "gpt-6.1-sol", "effort": "high",
+                  "input": [{"type": "text", "text": text}]}
+    response = {"turn": {"id": "synthetic-turn-3", "status": "inProgress"}}
+    return parameters, response
+
+
 def evidence(contested=False):
+    outgoing, native_response = a3_execution_inputs(contested)
     assignments = []
     events = []
     for n, (role, thread, effort) in enumerate(
@@ -85,7 +110,8 @@ def evidence(contested=False):
                                    "assignment": c["payload"]["assignment"], "version": n,
                                    "comment": c["id"], "digest": digest(c["body"])},
                          "intent": {"id": f"synthetic-intent-{n+1}", "persisted": True,
-                                    "winner": c["id"], "next_assignment": f"synthetic-a{n+1}"}})
+                                    "winner": c["id"], "digest": digest(c["body"]),
+                                    "next_assignment": f"synthetic-a{n+1}"}})
     result = {
         "case": "contested" if contested else "clean", "scope": clone(SCOPE),
         "founder_starts": [{"id": "synthetic-start", "authenticated": True,
@@ -118,6 +144,7 @@ def evidence(contested=False):
                      registered_digest=digest(c["body"]))
             for key in ("receipt", "claim"):
                 h[key]["digest"] = digest(c["body"])
+            h["intent"]["digest"] = digest(c["body"])
         for e in events:
             e["attempt"] = "synthetic-contested"
         second = clone(handoffs[1]["comment"])
@@ -142,6 +169,24 @@ def evidence(contested=False):
         loser["receipt"] = {"id": "synthetic-receipt-loser", "persisted": True,
                             "comment": loser["comment"]["id"], "digest": loser["digest"],
                             "assignment": loser["assignment"], "version": loser["version"]}
+    # Export an observation of the separate wire source. Never construct this
+    # payload from the summary being assessed. Raw synthetic input stays here;
+    # real exports contain only the digest/reference/settings, not raw prompts.
+    instruction, encoded = outgoing["input"][0]["text"].rsplit("\nHandoff evidence: ", 1)
+    observed_reference = json.loads(encoded)
+    comment_url = instruction.rsplit(" Read ", 1)[1].removesuffix(
+        " and execute only the authorized assignment.")
+    result["events"].append({
+        "id": "synthetic-request-3", "source": "runtime", "type": "request",
+        "severity": "Info", "time": 132.25, "issue": "SYNTHETIC-143",
+        "attempt": "synthetic-contested" if contested else "synthetic-clean",
+        "workflow": "s0.2", "assignment": "synthetic-a3",
+        "thread": outgoing["threadId"], "turn": native_response["turn"]["id"],
+        "payload": {**observed_reference, "comment_url": comment_url, "method": "turn/start",
+                    "request_thread": outgoing["threadId"], "requested_model": outgoing["model"],
+                    "requested_effort": outgoing["effort"], "requested_at": 131.5,
+                    "request_digest": digest(json.dumps(outgoing, ensure_ascii=False,
+                                                        sort_keys=True, separators=(",", ":")))}})
     return result
 
 
