@@ -11,6 +11,7 @@ import re
 
 from s0_contract import MODEL, sanitize
 from s0_evidence import need, pages, timestamp
+from s0_timing import ClockChecks
 from s0_handoff_service import BINDINGS, COUNTERS, parse_comment
 
 REQUIRED = {"case", "scope", "founder_starts", "assignments", "events", "handoffs",
@@ -58,10 +59,11 @@ def bind_comment(handoff, scope, assignment, revision, version, next_assignment)
 
 
 def assess_handoff(record, read_inventory, read_history):
-    result = {"verdict": "HOLD", "starts": None, "qa_resumes": None, "usage": None, "duration": None}
+    result = {"verdict": "HOLD", "starts": None, "qa_resumes": None, "usage": None, "duration": None, "timing": []}
     try:
         need(isinstance(record, dict) and REQUIRED <= set(record))
         r, scope = record, record["scope"]
+        clocks = ClockChecks(r, result["timing"])
         need(all(isinstance(scope[k], str) and scope[k] for k in
                  (*BINDINGS, "repo", "target", "author", "revision", "model")))
         need(scope["workflow"] == "s0.2" and scope["model"] == MODEL
@@ -131,6 +133,22 @@ def assess_handoff(record, read_inventory, read_history):
                      and event["payload"]["requested_effort"] == assignment["requested_effort"])
             events[event["id"]] = event
         need(len([e for e in events.values() if e["type"] in KINDS]) == 15)
+        native_starts = [e for e in events.values() if e["type"] == "started"]
+        clocks.unmeasured_causal = len(native_starts) == 3 and all(
+            e["payload"].get("native_started_at") is not None
+            and e["payload"].get("reservation_receipt") is not None for e in native_starts)
+        if clocks.sources is not None and "native_frames" in clocks.sources:
+            frames = clocks.sources["native_frames"]
+            need(isinstance(frames, list) and len(frames) == len(native_starts))
+            pairs = set()
+            for frame in frames:
+                need(frame["method"] == "turn/started")
+                p = frame["params"]
+                pair = (p["threadId"], p["turn"]["id"])
+                need(pair not in pairs)
+                pairs.add(pair)
+                observed = next(e for e in native_starts if (e["thread"], e["turn"]) == pair)
+                need(observed["payload"]["native_started_at"] == p["turn"].get("createdAt", p["turn"].get("startedAt")))
         required = []
         for a in assignments:
             row = {}
@@ -143,12 +161,29 @@ def assess_handoff(record, read_inventory, read_history):
                 need(all(event[k] == scope[k] for k in ("issue", "attempt", "workflow")))
                 need(event["thread"] == a["thread"] and event["turn"] == a["turn"])
                 row[kind] = event
-            need(row["intent_committed"]["time"] <= row["dispatch"]["time"] <= row["started"]["time"])
+            receipt = row["started"]["payload"].get("reservation_receipt")
+            if receipt is not None:
+                need(receipt["assignment"] == a["assignment"] and receipt["intent"])
+                need(timestamp(receipt["service_time"]) == row["dispatch"]["time"])
+                need(timestamp(receipt["received_at"]) <= row["started"]["time"])
+                if required:
+                    prior = assignments[len(required) - 1]
+                    predecessor = receipt["predecessor"]
+                    need(all(predecessor[k] == prior[k] for k in ("assignment", "thread", "turn")))
+                    need(predecessor["terminal"] == "completed" and predecessor["idle"] is True)
+                    need(receipt["intent"] == handoffs[len(required) - 1]["intent"]["id"])
+                    need(max(required[-1][k]["time"] for k in ("terminal", "idle")) <= receipt["received_at"])
+                else:
+                    need(receipt["predecessor"] is None)
+            need(row["intent_committed"]["time"] <= row["dispatch"]["time"])
+            need(clocks.ordered(row["dispatch"]["time"], row["started"]["time"],
+                                "service", "runtime", "reserved_native_start"))
             need(row["started"]["time"] <= row["terminal"]["time"]
                  and row["started"]["time"] <= row["idle"]["time"]
                  and row["terminal"]["payload"]["state"] == "completed")
             if required:
-                need(max(required[-1][k]["time"] for k in ("terminal", "idle")) <= row["dispatch"]["time"])
+                need(clocks.ordered(max(required[-1][k]["time"] for k in ("terminal", "idle")),
+                                    row["dispatch"]["time"], "runtime", "service", "sender_settlement_dispatch"))
             required.append(row)
 
         observation = r["observation"]
@@ -178,7 +213,7 @@ def assess_handoff(record, read_inventory, read_history):
             row = new[(a["thread"], a["turn"])]
             need(row["terminal"] == "completed" and row.get("error") is None)
             need(row.get("assignment", a["assignment"]) == a["assignment"])
-            need(timestamp(row["started_at"]) == required[index]["started"]["time"])
+            need(clocks.native_start(timestamp(row["started_at"]), required[index]["started"]))
             reported_settings(row, a["requested_model"], a["requested_effort"])
 
         # Native starts/history establish the actual turn, but do not report
@@ -208,7 +243,8 @@ def assess_handoff(record, read_inventory, read_history):
         if scope.get("fixture_url"):
             need(payload["comment_url"] == scope["fixture_url"] + "#comment-" + binding["winner"])
         when = timestamp(payload["requested_at"])
-        need(required[2]["dispatch"]["time"] <= when <= required[2]["started"]["time"])
+        need(clocks.ordered(required[2]["dispatch"]["time"], when, "service", "runtime", "reservation_request"))
+        need(when <= required[2]["started"]["time"])
         need(when <= request["time"] <= required[2]["terminal"]["time"])
         for kind in ("intent_committed", "dispatch", "started"):
             observed = required[2][kind]["payload"]

@@ -149,6 +149,7 @@ class CommandService:
                 "session": command["session"], "issue": self.scope["issue"],
                 "daemon": self.scope["daemon"], "payload": payload or {}}
         self.store_event(conn, body)
+        return body["id"]
 
     def store_event(self, conn, event):
         safe = sanitize_event(event)
@@ -319,8 +320,8 @@ class CommandService:
             (digest(claim), now, command_id, now)).fetchone()
         if not changed:
             return {"accepted": False}
-        self.event(conn, changed, "claimed", now)
-        return {"accepted": True, "claim_token": claim,
+        claim_event = self.event(conn, changed, "claimed", now)
+        return {"accepted": True, "claim_token": claim, "claim_event": claim_event, "claim_time": now,
                 "command": {**row["payload"], "command": command_id, "attempt": row["attempt"],
                             "session": row["session"], "assignment": row["assignment"]}}
 

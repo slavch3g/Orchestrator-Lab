@@ -442,7 +442,10 @@ class HandoffRuntime:
             require(not a["started"], "extra native start")
             a["started"] = True
             self.settings(p["turn"])
-            self.event("started", {k: p["turn"].get(k) for k in ("model", "effort", "reasoningEffort")})
+            self.event("started", {**{k: p["turn"].get(k) for k in ("model", "effort", "reasoningEffort")},
+                "native_started_at": p["turn"].get("createdAt", p["turn"].get("startedAt")),
+                **({"reservation_receipt": deepcopy(a["intent"]["reservation_receipt"])}
+                   if "reservation_receipt" in a["intent"] else {})})
         elif method == "turn/completed":
             require(a["terminal"] in (None, p["turn"]), "conflicting native terminal")
             self.settings(p["turn"])

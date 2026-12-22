@@ -1,13 +1,15 @@
 """REST-only S0 routing; imports no storage, GitHub or project-file interface."""
 
 from copy import deepcopy
+import time
 
 from s0_daemon import UncertainDispatch
 
 
 class HandoffRouter:
-    def __init__(self, request, daemon_token, dispatch):
+    def __init__(self, request, daemon_token, dispatch, clock=time.time):
         self.request, self.token, self.dispatch = request, daemon_token, dispatch
+        self.clock = clock
         self.held = False
 
     def call(self, operation, data=None):
@@ -41,12 +43,18 @@ class HandoffRouter:
         if self.held:
             return
         try:
-            intent = self.call("reserve")["intent"]
+            reserved = self.call("reserve")
+            received_at = self.clock()
+            intent = reserved["intent"]
             if intent is None:
                 return
             # The service committed a one-sender reservation before returning.
             # Any uncertainty leaves it consumed, including across new daemons.
-            receipt = self.dispatch(deepcopy(intent))
+            outgoing = deepcopy(intent)
+            outgoing["reservation_receipt"] = {"intent": intent["id"], "assignment": intent["assignment"],
+                "service_time": intent["reserved_at"], "received_at": received_at,
+                "predecessor": deepcopy(reserved.get("predecessor_receipt"))}
+            receipt = self.dispatch(outgoing)
             self.call("launched", {"intent": intent["id"], "receipt": receipt})
             return {"intent": intent, "receipt": receipt}
         except Exception:

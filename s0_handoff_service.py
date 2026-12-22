@@ -350,7 +350,9 @@ class HandoffService:
                 intent["reserved_at"] = self.now()
                 self.save(conn, state)
                 self.audit(conn, "dispatch_reserved", "one sender", intent=intent["id"])
-                return {"intent": deepcopy(intent)}
+                predecessor_receipt = None if not intent["predecessor"] else {
+                    k: sender[k] for k in ("assignment", "thread", "turn", "terminal", "idle")}
+                return {"intent": deepcopy(intent), "predecessor_receipt": predecessor_receipt}
             return {"intent": None}
 
     def launched(self, identifier, receipt, bearer):

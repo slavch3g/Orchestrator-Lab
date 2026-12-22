@@ -199,7 +199,8 @@ class ReadProbe:
             self.turn = p["turn"]["id"]
             self.settings(p["turn"])
             self.runtime_settings(p["turn"])
-            self.event("started", {"model": p["turn"].get("model"), "effort": p["turn"].get("effort")})
+            self.event("started", {"model": p["turn"].get("model"), "effort": p["turn"].get("effort"),
+                "native_started_at": p["turn"].get("createdAt", p["turn"].get("startedAt"))})
         elif method == "turn/completed":
             require(self.terminal in (None, p["turn"]), "terminal conflict")
             self.terminal = p["turn"]
